@@ -1,26 +1,27 @@
 package opentask
 
-// Read-only getters that return JSON, so the website never has to parse the
-// Render markdown. Field names match web/lib/types.ts.
+// Read-only getters that return JSON for the website. List getters return
+// light summaries; detail getters return everything. Field names match
+// web/lib/types.ts.
 
 import (
 	"strconv"
 	"strings"
 )
 
-// GetProjects returns every project as a JSON array.
+// GetProjects returns every project.
 func GetProjects() string {
 	parts := make([]string, 0, len(projects))
 	for _, p := range projects {
 		parts = append(parts, projectJSON(p))
 	}
-	return "[" + strings.Join(parts, ",") + "]"
+	return arr(parts)
 }
 
-// GetProject returns one project as JSON.
+// GetProject returns one project.
 func GetProject(id int) string { return projectJSON(getProject(id)) }
 
-// GetTasks returns tasks as a JSON array. status "" matches every status;
+// GetTasks returns opportunity summaries. status "" matches every status;
 // projectID -1 matches every project.
 func GetTasks(status string, projectID int) string {
 	parts := []string{}
@@ -31,16 +32,36 @@ func GetTasks(status string, projectID int) string {
 		if projectID >= 0 && t.ProjectID != projectID {
 			continue
 		}
-		parts = append(parts, taskJSON(t))
+		parts = append(parts, taskJSON(t, false))
 	}
-	return "[" + strings.Join(parts, ",") + "]"
+	return arr(parts)
 }
 
-// GetTask returns one task as JSON.
-func GetTask(id int) string { return taskJSON(getTask(id)) }
+// GetTask returns one opportunity with its applications and submissions.
+func GetTask(id int) string { return taskJSON(getTask(id), true) }
 
-// GetProfile returns a contributor's reputation as JSON. Unknown addresses
-// get an empty profile rather than an error.
+// GetContributions returns verified records. contributor "" matches all.
+func GetContributions(contributor string) string {
+	parts := []string{}
+	for _, c := range contributions {
+		if contributor != "" && c.Contributor.String() != contributor {
+			continue
+		}
+		parts = append(parts, contributionJSON(c))
+	}
+	return arr(parts)
+}
+
+// GetContribution returns one verified record.
+func GetContribution(id int) string {
+	if id < 0 || id >= len(contributions) {
+		panic("contribution not found")
+	}
+	return contributionJSON(contributions[id])
+}
+
+// GetProfile returns a contributor profile. Unknown addresses get an empty
+// profile rather than an error.
 func GetProfile(addr string) string {
 	pr, ok := getProfile(address(addr))
 	if !ok {
@@ -49,90 +70,175 @@ func GetProfile(addr string) string {
 	return profileJSON(pr)
 }
 
-// GetContributors returns every profile with a submission or an active claim.
+// GetContributors returns every profile that has set a handle, applied,
+// submitted work or holds a task: the talent directory.
 func GetContributors() string {
 	parts := []string{}
 	profiles.Iterate("", "", func(_ string, v any) bool {
-		if pr := v.(*Profile); pr.Submissions > 0 || pr.ActiveClaims > 0 {
+		pr := v.(*Profile)
+		if pr.Handle != "" || pr.Submissions > 0 || pr.ActiveTasks > 0 || pr.ApplicationsIn > 0 {
 			parts = append(parts, profileJSON(pr))
 		}
 		return false
 	})
-	return "[" + strings.Join(parts, ",") + "]"
+	return arr(parts)
 }
 
+/* ---------------- encoders ---------------- */
+
 func projectJSON(p *Project) string {
+	admins := make([]string, 0, len(p.Admins))
+	for _, a := range p.Admins {
+		admins = append(admins, str(a.String()))
+	}
 	return obj(
 		kv("id", num(p.ID)),
 		kv("name", str(p.Name)),
 		kv("description", str(p.Description)),
-		kv("repoURL", str(p.RepoURL)),
-		kv("maintainer", str(p.Maintainer.String())),
+		kv("logoURL", str(p.LogoURL)),
+		kv("links", strs(p.Links)),
+		kv("owner", str(p.Owner.String())),
+		kv("admins", arr(admins)),
 		kv("createdAt", num64(p.CreatedAt)),
 	)
 }
 
-func taskJSON(t *Task) string {
-	skills := make([]string, 0, len(t.Skills))
-	for _, s := range t.Skills {
-		skills = append(skills, str(s))
+func taskJSON(t *Task, full bool) string {
+	submittedAt := int64(0)
+	if s := t.lastSubmission(); s != nil {
+		submittedAt = s.CreatedAt
 	}
-	return obj(
+	fields := []string{
 		kv("id", num(t.ID)),
 		kv("projectId", num(t.ProjectID)),
 		kv("title", str(t.Title)),
-		kv("description", str(t.Description)),
-		kv("skills", "["+strings.Join(skills, ",")+"]"),
+		kv("category", str(t.Category)),
+		kv("skills", strs(t.Skills)),
 		kv("reward", str(t.Reward)),
 		kv("deadline", num64(t.Deadline)),
 		kv("overdue", boolean(t.Overdue())),
+		kv("mode", str(t.Mode)),
 		kv("status", str(string(t.Status))),
 		kv("contributor", str(t.Contributor.String())),
-		kv("workURL", str(t.WorkURL)),
-		kv("feedback", str(t.Feedback)),
-		kv("endorsed", boolean(t.Endorsed)),
+		kv("contribution", num(t.Contribution)),
+		kv("applicants", num(pendingApplications(t))),
 		kv("createdAt", num64(t.CreatedAt)),
-		kv("claimedAt", num64(t.ClaimedAt)),
-		kv("submittedAt", num64(t.SubmittedAt)),
-		kv("reviewedAt", num64(t.ReviewedAt)),
+		kv("assignedAt", num64(t.AssignedAt)),
+		kv("submittedAt", num64(submittedAt)),
+	}
+	if full {
+		apps := make([]string, 0, len(t.Applications))
+		for _, a := range t.Applications {
+			apps = append(apps, obj(
+				kv("applicant", str(a.Applicant.String())),
+				kv("note", str(a.Note)),
+				kv("status", str(a.Status)),
+				kv("createdAt", num64(a.CreatedAt)),
+			))
+		}
+		subs := make([]string, 0, len(t.Submissions))
+		for _, s := range t.Submissions {
+			subs = append(subs, obj(
+				kv("contributor", str(s.Contributor.String())),
+				kv("evidence", evidenceJSON(s.Evidence)),
+				kv("note", str(s.Note)),
+				kv("createdAt", num64(s.CreatedAt)),
+				kv("decision", str(s.Decision)),
+				kv("reviewer", str(s.Reviewer.String())),
+				kv("feedback", str(s.Feedback)),
+				kv("reviewedAt", num64(s.ReviewedAt)),
+			))
+		}
+		fields = append(fields,
+			kv("description", str(t.Description)),
+			kv("requirements", str(t.Requirements)),
+			kv("instructions", str(t.Instructions)),
+			kv("applications", arr(apps)),
+			kv("submissions", arr(subs)),
+		)
+	}
+	return obj(fields...)
+}
+
+func pendingApplications(t *Task) int {
+	n := 0
+	for _, a := range t.Applications {
+		if a.Status == "pending" {
+			n++
+		}
+	}
+	return n
+}
+
+func evidenceJSON(ev []Evidence) string {
+	parts := make([]string, 0, len(ev))
+	for _, e := range ev {
+		parts = append(parts, obj(kv("kind", str(e.Kind)), kv("url", str(e.URL))))
+	}
+	return arr(parts)
+}
+
+func contributionJSON(c *Contribution) string {
+	return obj(
+		kv("id", num(c.ID)),
+		kv("taskId", num(c.TaskID)),
+		kv("projectId", num(c.ProjectID)),
+		kv("contributor", str(c.Contributor.String())),
+		kv("title", str(c.Title)),
+		kv("category", str(c.Category)),
+		kv("skills", strs(c.Skills)),
+		kv("evidence", evidenceJSON(c.Evidence)),
+		kv("approvedBy", str(c.ApprovedBy.String())),
+		kv("feedback", str(c.Feedback)),
+		kv("createdAt", num64(c.CreatedAt)),
 	)
 }
 
 func profileJSON(pr *Profile) string {
+	ids := make([]string, 0, len(pr.Contributions))
+	for _, id := range pr.Contributions {
+		ids = append(ids, num(id))
+	}
 	projs := make([]string, 0, len(pr.Projects))
 	for _, id := range pr.Projects {
 		projs = append(projs, num(id))
 	}
-	acc := make([]string, 0, len(pr.AcceptedTasks))
-	for _, id := range pr.AcceptedTasks {
-		acc = append(acc, num(id))
-	}
-	skills := make([]string, 0, len(pr.Skills))
-	for _, s := range pr.Skills {
-		skills = append(skills, kv(s.Name, num(s.Count)))
-	}
-	ends := make([]string, 0, len(pr.Endorsements))
-	for _, e := range pr.Endorsements {
-		ends = append(ends, obj(
-			kv("taskId", num(e.TaskID)),
-			kv("from", str(e.From.String())),
-			kv("note", str(e.Note)),
-			kv("createdAt", num64(e.CreatedAt)),
-		))
-	}
 	return obj(
 		kv("address", str(pr.Address.String())),
-		kv("accepted", num(pr.Accepted)),
+		kv("handle", str(pr.Handle)),
+		kv("headline", str(pr.Headline)),
+		kv("skills", strs(pr.Skills)),
+		kv("interests", strs(pr.Interests)),
+		kv("joinedAt", num64(pr.JoinedAt)),
+		kv("contributions", arr(ids)),
+		kv("projects", arr(projs)),
+		kv("provenSkills", counts(pr.ProvenSkills)),
+		kv("categories", counts(pr.Categories)),
 		kv("submissions", num(pr.Submissions)),
-		kv("rejected", num(pr.Rejected)),
-		kv("activeClaims", num(pr.ActiveClaims)),
-		kv("projects", "["+strings.Join(projs, ",")+"]"),
-		kv("skills", "{"+strings.Join(skills, ",")+"}"),
-		kv("acceptedTasks", "["+strings.Join(acc, ",")+"]"),
-		kv("endorsements", "["+strings.Join(ends, ",")+"]"),
+		kv("revisions", num(pr.Revisions)),
+		kv("rejections", num(pr.Rejections)),
+		kv("activeTasks", num(pr.ActiveTasks)),
+		kv("applications", num(pr.ApplicationsIn)),
 	)
 }
 
+func counts(cs []Count) string {
+	parts := make([]string, 0, len(cs))
+	for _, c := range cs {
+		parts = append(parts, kv(c.Name, num(c.Count)))
+	}
+	return "{" + strings.Join(parts, ",") + "}"
+}
+
+func strs(xs []string) string {
+	parts := make([]string, 0, len(xs))
+	for _, x := range xs {
+		parts = append(parts, str(x))
+	}
+	return arr(parts)
+}
+
+func arr(parts []string) string   { return "[" + strings.Join(parts, ",") + "]" }
 func obj(fields ...string) string { return "{" + strings.Join(fields, ",") + "}" }
 func kv(k, v string) string       { return str(k) + ":" + v }
 func num(i int) string            { return strconv.Itoa(i) }

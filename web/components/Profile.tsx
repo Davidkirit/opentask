@@ -1,22 +1,21 @@
 import Link from "next/link";
 import { fmtDate } from "@/lib/format";
-import type { Profile, Project, Task } from "@/lib/types";
-import { Addr, Proof } from "./ui";
+import type { Contribution, Profile, Project } from "@/lib/types";
+import { CategoryTag, EvidenceList, Proof, ProjectLogo, SkillChip, categoryLabel } from "./ui";
+import { Who } from "./Who";
 
-export function reliability(p: Profile) {
-  const reviewed = p.accepted + p.rejected;
-  return {
-    acceptance: reviewed ? Math.round((p.accepted / reviewed) * 100) : null,
-  };
+export function approvalRate(p: Profile): number | null {
+  const reviewed = p.contributions.length + p.rejections;
+  return reviewed ? Math.round((p.contributions.length / reviewed) * 100) : null;
 }
 
 export function ProfileStats({ profile, compact = false }: { profile: Profile; compact?: boolean }) {
-  const { acceptance } = reliability(profile);
+  const rate = approvalRate(profile);
   const stats = [
-    { n: profile.accepted, label: "Accepted contributions" },
+    { n: profile.contributions.length, label: "Verified contributions" },
     { n: profile.projects.length, label: "Projects" },
-    { n: profile.submissions, label: "Submissions" },
-    { n: acceptance === null ? "—" : `${acceptance}%`, label: "Acceptance rate" },
+    { n: Object.keys(profile.categories).length, label: "Categories" },
+    { n: rate === null ? "—" : `${rate}%`, label: "Approval rate" },
   ];
   return (
     <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line ${compact ? "" : "sm:grid-cols-4"}`}>
@@ -30,14 +29,14 @@ export function ProfileStats({ profile, compact = false }: { profile: Profile; c
   );
 }
 
-export function SkillBars({ skills, limit }: { skills: Record<string, number>; limit?: number }) {
+export function SkillBars({ skills, limit, empty = "Skills appear here once work is verified." }: { skills: Record<string, number>; limit?: number; empty?: string }) {
   const entries = Object.entries(skills).sort((a, b) => b[1] - a[1]).slice(0, limit);
   const max = Math.max(1, ...entries.map((e) => e[1]));
-  if (entries.length === 0) return <p className="text-sm text-muted">Skills appear here once work is accepted.</p>;
+  if (entries.length === 0) return <p className="text-sm text-muted">{empty}</p>;
   return (
     <ul className="flex flex-col gap-2.5">
       {entries.map(([skill, n]) => (
-        <li key={skill} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3 text-sm">
+        <li key={skill} className="grid grid-cols-[7rem_1fr_2rem] items-center gap-3 text-sm">
           <span className="truncate font-mono text-ink/85">{skill}</span>
           <span className="h-2 overflow-hidden rounded-sm bg-raised">
             <span className="block h-full rounded-sm bg-accent" style={{ width: `${(n / max) * 100}%` }} />
@@ -49,56 +48,58 @@ export function SkillBars({ skills, limit }: { skills: Record<string, number>; l
   );
 }
 
-export function Timeline({ profile, tasks, projects }: { profile: Profile; tasks: Task[]; projects: Project[] }) {
-  const items = [...profile.acceptedTasks].reverse().map((id) => tasks[id]).filter(Boolean);
-  if (items.length === 0) return <p className="text-sm text-muted">No accepted work yet.</p>;
+export function CategoryBreakdown({ categories }: { categories: Record<string, number> }) {
+  const entries = Object.entries(categories).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return null;
   return (
-    <ol className="relative flex flex-col">
-      {items.map((t) => (
-        <li key={t.id} className="relative grid grid-cols-[1rem_1fr] gap-4 pb-6 last:pb-0">
-          <span className="relative flex justify-center" aria-hidden>
-            <span className="absolute top-2 bottom-[-0.5rem] w-px bg-line" />
-            <span className="relative mt-1.5 size-2.5 rounded-full border-2 border-st-accepted bg-bg" />
-          </span>
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <Link href={`/tasks/${t.id}`} className="link font-medium">
-                {t.title}
-              </Link>
-              <span className="font-mono text-xs text-muted">{fmtDate(t.reviewedAt)}</span>
-            </div>
-            <p className="text-sm text-muted">
-              {projects[t.projectId]?.name} · {t.skills.join(", ")}
-            </p>
-            {t.feedback && <p className="text-sm text-ink/80">&ldquo;{t.feedback}&rdquo;</p>}
-            <div>
-              <Proof sub={`t/${t.id}`} />
-            </div>
-          </div>
+    <ul className="flex flex-wrap gap-2">
+      {entries.map(([c, n]) => (
+        <li key={c} className="flex items-center gap-2 rounded-sm border border-line px-2.5 py-1.5">
+          <CategoryTag category={c} />
+          <span className="font-mono text-xs text-muted">×{n}</span>
         </li>
       ))}
-    </ol>
+    </ul>
   );
 }
 
-export function Endorsements({ profile, tasks, projects }: { profile: Profile; tasks: Task[]; projects: Project[] }) {
-  if (profile.endorsements.length === 0) return <p className="text-sm text-muted">No endorsements yet.</p>;
+export function DeclaredSkills({ profile }: { profile: Profile }) {
+  if (!profile.skills.length && !profile.interests.length) return null;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {profile.endorsements.map((e) => {
-        const t = tasks[e.taskId];
-        return (
-          <li key={e.taskId} className="card flex flex-col gap-3 p-4">
-            <p className="text-ink/90">&ldquo;{e.note}&rdquo;</p>
-            <p className="mt-auto text-xs text-muted">
-              <Addr address={e.from} className="text-xs" /> · maintainer of {projects[t?.projectId]?.name ?? "a project"} · on{" "}
-              <Link href={`/tasks/${e.taskId}`} className="link">
-                task #{e.taskId}
-              </Link>
+    <div className="flex flex-col gap-3">
+      {profile.skills.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {profile.skills.map((s) => <SkillChip key={s} skill={s} />)}
+        </div>
+      )}
+      {profile.interests.length > 0 && <p className="text-sm text-muted">Interested in {profile.interests.join(", ")}</p>}
+    </div>
+  );
+}
+
+// The verified record: the unit of reputation.
+export function RecordCard({ c, project, showContributor = false }: { c: Contribution; project?: Project; showContributor?: boolean }) {
+  return (
+    <article className="card flex flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <ProjectLogo name={project?.name ?? "?"} url={project?.logoURL} size="size-9" />
+          <div className="min-w-0">
+            <Link href={`/c/${c.id}`} className="link font-medium">{c.title}</Link>
+            <p className="mt-0.5 text-sm text-muted">
+              {project?.name} · {categoryLabel(c.category)}
+              {showContributor && <> · by <Who address={c.contributor} /></>}
             </p>
-          </li>
-        );
-      })}
-    </ul>
+          </div>
+        </div>
+        <span className="font-mono text-xs text-muted">{fmtDate(c.createdAt)}</span>
+      </div>
+      <EvidenceList evidence={c.evidence} />
+      {c.feedback && <p className="border-l-2 border-accent/60 pl-3 text-sm text-ink/85">&ldquo;{c.feedback}&rdquo;</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-muted">
+        <span>Verified by <Who address={c.approvedBy} className="text-xs" /></span>
+        <Proof sub={`c/${c.id}`} />
+      </div>
+    </article>
   );
 }

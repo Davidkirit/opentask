@@ -8,7 +8,7 @@
   --color-raised: #1a2030;
   --color-line: #242c3d;
   --color-ink: #e9edf3;
-  --color-muted: #8891a1;
+  --color-muted: #aab2bf;
   --color-accent: #5ab9fc;
   --color-accent-ink: #0a0d14;
 
@@ -27,6 +27,7 @@
 }
 
 html { color-scheme: dark; }
+:root { --bg: var(--color-bg); --ink: var(--color-ink); --muted: var(--color-muted); --accent: var(--color-accent); --line: var(--color-line); }
 body { background: var(--color-bg); color: var(--color-ink); }
 
 ::selection { background: color-mix(in srgb, var(--color-accent) 35%, transparent); }
@@ -35,6 +36,9 @@ body { background: var(--color-bg); color: var(--color-ink); }
 
 /* Shared interaction layer: buttons step on hover and press on click; linked cards lift 2px. */
 @layer components {
+  /* One container for every section, the nav and the footer: 100px margins at 1440, 20px on a phone. */
+  .wrap { width: min(100% - 2 * clamp(20px, 7vw, 100px), 1240px); margin-inline: auto; }
+
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-md px-4 h-10 text-sm font-medium transition
       duration-150 ease-out select-none disabled:opacity-50 disabled:pointer-events-none;

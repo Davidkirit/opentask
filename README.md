@@ -1,94 +1,72 @@
 # OpenTask
 
-**From open-source contributions to a global talent network.**
+**Do the work. Prove your worth. Unlock opportunities.**
 
-OpenTask connects open-source projects with contributors, and turns every accepted contribution into a verifiable, portable reputation recorded on [Gno.land](https://gno.land).
+OpenTask is a contribution and talent discovery platform. Contributors find real work from real projects, complete it, and build a verified record of what they have done. Projects publish opportunities, review submissions and find reliable contributors by what they have proven. Approved work is recorded on [Gno.land](https://gno.land), so anyone can check it.
 
-## The problem
+Discover → Contribute → Verify → Build reputation → Get discovered
 
-- Projects struggle to find reliable contributors.
-- Contributors struggle to find meaningful projects.
-- Good work goes unnoticed.
-- Projects need ways to review and verify submissions.
-- Contributors have no portable record of the work they've actually done.
+## The problems
+
+- **Finding opportunities.** Contributors struggle to find practical tasks from real projects.
+- **Proving ability.** Skills on a CV are claims; approved work on a real project is evidence.
+- **Finding reliable contributors.** Projects need a way to see who has delivered, and for whom.
 
 ## How it works
 
-**For projects**
-1. Create a project
-2. Publish tasks or issues
-3. Define requirements, deadlines and rewards
-4. Review applications and submissions
-5. Approve completed work
+**Contributors** create a profile (handle, headline, skills, interests), discover opportunities by category and skill, claim one or apply for it, submit evidence (pull requests, repositories, design files, docs, reports), get feedback, and resubmit until it is approved. Each approval becomes a contribution record on their public profile.
 
-**For contributors**
-1. Discover open tasks
-2. Find projects that match their skills
-3. Apply for or claim tasks
-4. Submit their work
-5. Build a verifiable contribution history
+**Projects** register with a name, description, logo, links and admins, then publish opportunities with a category, skills, requirements and acceptance criteria, submission instructions, an optional reward and a deadline. Each opportunity is either *claim* (first come) or *apply* (admins choose from applicants). Admins approve, request changes or reject.
 
-## The differentiator: portable contributor reputation
+**Rules the realm enforces**
+- Only approved work becomes a verified record.
+- Nobody verifies their own work: admins can't take their own project's opportunities, and a contributor later made admin still can't approve themselves.
+- Asking for changes or rejecting needs written feedback. A rejection reopens the opportunity for others.
+- At most 3 active opportunities per contributor.
 
-OpenTask is not another bounty board. Its core is a reputation built from evidence, not self-reported skills. A contributor profile shows:
+**Categories:** development, design and writing in the MVP; research, marketing and community are already accepted by the realm.
 
-- Completed contributions
-- Projects contributed to
-- Accepted submissions
-- Skills demonstrated through real work
-- Reviews and endorsements from maintainers
+**On-chain:** projects and their admins, opportunities, submission links, review decisions, contribution records and profile handles. **Off-chain:** the evidence itself (it stays where it is hosted). No email, phone or other personal data is stored.
 
-Because these records live on Gno.land, they can be verified by anyone and carried beyond OpenTask.
-
-## Hackathon scope
-
-| # | Feature | Description |
-|---|---------|-------------|
-| 1 | Project Dashboard | Projects create and manage their spaces |
-| 2 | Task Board | Contributors discover available tasks |
-| 3 | Task Details | Requirements, skills, deadlines and rewards |
-| 4 | Submission System | Contributors submit completed work |
-| 5 | Review System | Maintainers approve or reject with feedback |
-| 6 | Contributor Profiles | Completed tasks and contribution history |
-| 7 | On-chain Records | Gno.land stores the verifiable contribution records |
-
-Gno.land is central to the product, not just a place to deploy a token.
+Not in scope: payments or escrow, a job board, learning content, social features.
 
 ## Repository layout
 
 ```
 opentask/
 ├── gno/r/opentask/          # Gno realm
-│   ├── opentask.gno         #   projects, tasks, claims, reviews, endorsements, reputation
-│   ├── json.gno             #   JSON getters the website reads
-│   ├── render.gno           #   gnoweb pages: board, p/<id>, t/<id>, u/<address>
-│   └── opentask_test.gno    #   full flow + permission tests
+│   ├── opentask.gno         #   projects, admins, opportunities, applications, submissions, reviews, records, profiles
+│   ├── json.gno             #   JSON getters the website reads (Get*)
+│   ├── render.gno           #   gnoweb pages: the public proof
+│   └── opentask_test.gno    #   flow, permission and validation tests
 ├── web/                     # Next.js website
-│   ├── app/                 #   landing, /tasks, /tasks/[id], /projects, /projects/[id], /dashboard, /u/[address]
-│   ├── components/          #   TaskCard, StatusBadge, Stepper, ProfileStats, WalletButton…
-│   └── lib/                 #   backend.ts (RPC + Adena, or in-browser demo), store.tsx, types.ts
-├── docs/ROADMAP.md
-└── README.md
+│   ├── app/                 #   /, /discover, /opportunities/[id], /projects, /projects/[id], /talent, /u/[address], /c/[id], /dashboard
+│   ├── lib/rules.ts         #   the realm's rules, mirrored for the in-browser demo
+│   ├── lib/demo-story.json  #   the demo story, shared by the website demo and scripts/seed.mjs
+│   └── scripts/drift-check.mts  # compares a seeded chain with the demo, field by field
+└── scripts/                 # local node, demo accounts, seeding
 ```
 
 ## The realm
 
-Task lifecycle: `open → claimed → submitted → accepted | rejected` (a rejected task can be resubmitted; a claimed task can be released).
+Opportunity lifecycle: `open → assigned → submitted → approved`, with `submitted → revision → submitted` for changes and `submitted → open` on rejection.
 
-| Function | Caller | What it does |
+| Function | Who | Notes |
 |---|---|---|
-| `CreateProject(name, description, repoURL)` | anyone | Caller becomes the maintainer |
-| `PublishTask(projectID, title, description, skills, reward, deadline)` | maintainer | `skills` comma-separated, `deadline` unix seconds (0 = none) |
-| `ClaimTask(taskID)` | contributor | Not the maintainer; at most 3 active claims; not past the deadline |
-| `ReleaseTask(taskID)` | contributor or maintainer | Gives a claimed task back to the board |
-| `SubmitWork(taskID, workURL)` | assignee | Link to the PR, commit or doc |
-| `Review(taskID, accept, feedback)` | maintainer | Accepting adds the task, project and skills to the contributor's profile |
-| `Endorse(taskID, note)` | maintainer | One public note per accepted task, shown on the profile |
+| `SetProfile(handle, headline, skills, interests)` | anyone | Self-declared; shown apart from proven skills |
+| `CreateProject(name, description, logoURL, links)` | anyone | Caller becomes owner and first admin |
+| `UpdateProject(projectID, description, logoURL, links)` | admin | |
+| `AddAdmin` / `RemoveAdmin(projectID, address)` | owner | Owner can't be removed |
+| `PublishTask(projectID, title, description, category, skills, requirements, instructions, reward, deadline, mode)` | admin | `mode` is `claim` or `apply` |
+| `ClaimTask(taskID)` | contributor | Claim mode; not an admin; deadline; 3 active max |
+| `Apply(taskID, note)` / `AssignTask(taskID, applicant)` | contributor / admin | Apply mode; assigning declines the others |
+| `ReleaseTask(taskID)` | contributor or admin | Back to open |
+| `SubmitWork(taskID, evidence, note)` | assignee | Evidence: one `kind\|url` per line, kinds `pr repo design doc report other` |
+| `Review(taskID, decision, feedback)` | admin, not the contributor | `approve` writes a contribution record; `revise`; `reject` |
 
-Read-only, returning JSON: `GetProjects()`, `GetProject(id)`, `GetTasks(status, projectID)`, `GetTask(id)`, `GetProfile(addr)`, `GetContributors()`.
-Every action emits an event (`ProjectCreated`, `TaskClaimed`, `WorkAccepted`, …).
+Getters return JSON: `GetProjects`, `GetProject`, `GetTasks(status, projectID)`, `GetTask`, `GetContributions(address)`, `GetContribution`, `GetProfile`, `GetContributors`.
 
-`Render` serves the on-chain proof pages: `""` task board, `p/<id>` project, `t/<id>` task record, `u/<address>` contributor reputation. Every stat on the website links to one of them.
+`Render` serves the public proof pages: `""` board, `p/<id>` project, `t/<id>` opportunity with its full decision history, `c/<id>` verified contribution, `u/<address>` profile.
 
 ## Running it
 
@@ -100,7 +78,8 @@ Requires the [Gno toolchain](https://docs.gno.land) (`gno`, `gnodev`, `gnokey`).
 cd gno/r/opentask && gno test .   # run the tests
 
 scripts/dev.sh                    # local node (RPC :26657) + gnoweb (:8888), demo accounts funded
-scripts/seed.sh                   # in a second terminal: 4 projects, 12 tasks, 3 contributors
+scripts/seed.sh                   # in a second terminal: replays web/lib/demo-story.json (47 transactions)
+cd web && npx tsx scripts/drift-check.mts   # check the chain matches the website demo
 ```
 
 `dev.sh` passes extra flags to gnodev. To fund your own Adena account for testing:
@@ -119,7 +98,7 @@ npm install
 npm run dev                  # http://localhost:3000
 ```
 
-- **Demo mode** (`NEXT_PUBLIC_DATA_SOURCE=mock`, the default) runs on built-in demo data. Pick a demo account from the wallet menu to claim, submit, review and endorse. Demo actions are saved in the browser; "Reset demo data" in the wallet menu starts over.
+- **Demo mode** (`NEXT_PUBLIC_DATA_SOURCE=mock`, the default) runs on built-in demo data. Pick a demo account from the wallet menu to set up a profile, claim, apply, submit, review and assign. Demo actions are saved in the browser; "Reset demo data" in the wallet menu starts over.
 - **Chain mode** (`NEXT_PUBLIC_DATA_SOURCE=chain`) reads the realm with `vm/qeval_json` and signs transactions with the [Adena](https://adena.app) wallet. With `scripts/dev.sh` and `scripts/seed.sh` running: `NEXT_PUBLIC_DATA_SOURCE=chain npm run dev`.
 
 ### Deploying to testnet

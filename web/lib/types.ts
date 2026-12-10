@@ -1,52 +1,106 @@
-// Shared data contract between the realm's JSON getters and the website.
-// Field names match the JSON the realm emits (see gno/r/opentask/json.gno).
+// Shared data contract between the realm's JSON getters (gno/r/opentask/json.gno)
+// and the website.
 
-export type TaskStatus = "open" | "claimed" | "submitted" | "accepted" | "rejected";
+export type TaskStatus = "open" | "assigned" | "submitted" | "revision" | "approved";
+export type Mode = "claim" | "apply";
+export type Decision = "" | "approve" | "revise" | "reject";
+export type EvidenceKind = "pr" | "repo" | "design" | "doc" | "report" | "other";
+
+// The realm accepts all six; the MVP shows the first three.
+export const ALL_CATEGORIES = ["development", "design", "writing", "research", "marketing", "community"] as const;
+export const MVP_CATEGORIES = ["development", "design", "writing"] as const;
+export type Category = (typeof ALL_CATEGORIES)[number];
 
 export interface Project {
   id: number;
   name: string;
   description: string;
-  repoURL: string;
-  maintainer: string;
+  logoURL: string;
+  links: string[];
+  owner: string;
+  admins: string[];
   createdAt: number; // unix seconds
+}
+
+export interface Evidence {
+  kind: EvidenceKind;
+  url: string;
+}
+
+export interface Application {
+  applicant: string;
+  note: string;
+  status: "pending" | "assigned" | "declined";
+  createdAt: number;
+}
+
+export interface Submission {
+  contributor: string;
+  evidence: Evidence[];
+  note: string;
+  createdAt: number;
+  decision: Decision;
+  reviewer: string;
+  feedback: string;
+  reviewedAt: number;
 }
 
 export interface Task {
   id: number;
   projectId: number;
   title: string;
-  description: string;
+  category: Category;
   skills: string[];
   reward: string;
-  deadline: number; // unix seconds, 0 = none
+  deadline: number; // 0 = none
   overdue: boolean;
+  mode: Mode;
   status: TaskStatus;
-  contributor: string; // "" when unclaimed
-  workURL: string;
-  feedback: string;
-  endorsed: boolean;
+  contributor: string; // "" when unassigned
+  contribution: number; // verified record id, -1 if none
+  applicants: number; // pending applications
   createdAt: number;
-  claimedAt: number;
+  assignedAt: number;
   submittedAt: number;
-  reviewedAt: number;
+  // detail fields (GetTask); the demo backend always fills them
+  description: string;
+  requirements: string;
+  instructions: string;
+  applications: Application[];
+  submissions: Submission[];
 }
 
-export interface Endorsement {
+// A verified record: created only when an admin approves a submission.
+export interface Contribution {
+  id: number;
   taskId: number;
-  from: string;
-  note: string;
+  projectId: number;
+  contributor: string;
+  title: string;
+  category: Category;
+  skills: string[];
+  evidence: Evidence[];
+  approvedBy: string;
+  feedback: string;
   createdAt: number;
 }
 
 export interface Profile {
   address: string;
-  accepted: number;
-  submissions: number; // total submissions made (accepted + rejected + pending)
-  rejected: number;
-  activeClaims: number;
+  // self-declared
+  handle: string;
+  headline: string;
+  skills: string[];
+  interests: string[];
+  joinedAt: number;
+  // derived from verified work
+  contributions: number[];
   projects: number[];
-  skills: Record<string, number>;
-  acceptedTasks: number[]; // task IDs, oldest first
-  endorsements: Endorsement[];
+  provenSkills: Record<string, number>;
+  categories: Record<string, number>;
+  submissions: number;
+  revisions: number;
+  rejections: number;
+  activeTasks: number;
+  applications: number;
 }

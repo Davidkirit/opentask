@@ -1,0 +1,73 @@
+{
+  "_comment": "The demo story, replayed by both the website demo (lib/mock.ts) and scripts/seed.mjs against a local chain, so they always agree. 'at' is days relative to now. In args, '@days:N' becomes a unix time N days from now and '@addr:name' becomes that account's address.",
+  "accounts": {
+    "realmkit": "g1kcdd3n0d472g2p5l8svyg9t0wq6h5857nq992f",
+    "tidepool": "g1d598tyfatprdstalqutk62cnzpm3thvyy9mypg",
+    "gnopad": "g1w4qqmxdk59xsh3x5hnp2z78s4ymyva8pnenfem",
+    "opentask": "g14supzhx0v5sza947sdh4x74wnws9xvcfwdecef",
+    "ada": "g1apl4u79zhexrxcf4h48y5qlyjncskdlrxtz6vg",
+    "kofi": "g12g569s05c293zu2kxk0z426yylxmmthx8hcudd",
+    "mei": "g1dag2p05ax7s2dvmj77j0tgfez4duspdyeh48pv",
+    "newcomer": "g1u72w5pflnegza4akd2dpqmrmtf76xkp9q5gkkv"
+  },
+  "steps": [
+    { "at": -45, "as": "ada", "fn": "SetProfile", "args": ["ada", "Technical writer who codes. Guides, API docs and Go.", "technical writing, docs, go", "developer tools, education"] },
+    { "at": -45, "as": "kofi", "fn": "SetProfile", "args": ["kofi", "Backend developer. Go, testing and tooling.", "go, testing, security, tooling", "infrastructure, defi"] },
+    { "at": -45, "as": "mei", "fn": "SetProfile", "args": ["mei", "Product designer. Interfaces, design systems and accessibility.", "figma, ui design, accessibility, css", "design systems, editors"] },
+
+    { "at": -44, "as": "realmkit", "fn": "CreateProject", "args": ["Realmkit", "Developer toolkit for Gno realms: test helpers, a formatter and docs.", "", "https://github.com/realmkit/realmkit"] },
+    { "at": -40, "as": "tidepool", "fn": "CreateProject", "args": ["Tidepool", "A concentrated-liquidity exchange written in Gno.", "", "https://github.com/tidepool-gno/tidepool"] },
+    { "at": -38, "as": "gnopad", "fn": "CreateProject", "args": ["Gnopad", "A browser IDE for writing, testing and deploying realms.", "", "https://github.com/gnopad/gnopad"] },
+    { "at": -37, "as": "gnopad", "fn": "AddAdmin", "args": ["2", "@addr:opentask"] },
+    { "at": -12, "as": "opentask", "fn": "CreateProject", "args": ["OpenTask", "This app. Find opportunities, prove your work, get discovered.", "", "https://github.com/Davidkirit/opentask"] },
+
+    { "at": -42, "as": "realmkit", "fn": "PublishTask", "args": ["0", "Write runnable examples for avl.Tree iteration", "The avl package has ReverseIterate and IterateByOffset but no runnable examples.", "writing", "docs, gno", "Three example realms, one per iterator, each with a passing test. Linked from the docs index.", "Open a pull request against docs/ and link it.", "150 GNOT", "@days:-20", "claim"] },
+    { "at": -41, "as": "realmkit", "fn": "PublishTask", "args": ["0", "Fix watch mode on nested packages", "Editing a file in a nested package does not trigger a reload when the realm imports it transitively.", "development", "go, tooling", "A failing test that reproduces the bug, then the fix. No new dependencies.", "Pull request with the test and the fix.", "400 GNOT", "@days:-15", "claim"] },
+    { "at": -36, "as": "tidepool", "fn": "PublishTask", "args": ["1", "Gas benchmark for the swap router", "Compare gas for single-hop and multi-hop swaps.", "development", "gno, defi, testing", "A reproducible benchmark script and a table of results in the README.", "Pull request plus a short report.", "300 GNOT", "@days:-10", "claim"] },
+    { "at": -35, "as": "gnopad", "fn": "PublishTask", "args": ["2", "Dark-mode syntax theme for the editor", "A high-contrast dark theme for Gno syntax highlighting.", "design", "figma, accessibility, css", "Every token colour passes WCAG AA on the editor background. Figma file plus CSS variables.", "Share the Figma file and a pull request with the CSS.", "200 GNOT", "@days:-8", "apply"] },
+    { "at": -30, "as": "tidepool", "fn": "PublishTask", "args": ["1", "Document the fee-tier math", "Explain how fee tiers map to tick spacing, with worked examples.", "writing", "docs, defi", "Covers the current fee tiers, with at least three worked examples a reader can check by hand.", "Link the doc or pull request.", "120 GNOT", "@days:-5", "claim"] },
+    { "at": -16, "as": "tidepool", "fn": "PublishTask", "args": ["1", "Position NFT metadata renderer", "Render an SVG for each liquidity position NFT showing range and fees.", "development", "gno, svg", "Renders correctly for narrow and wide ranges. Text never overflows the card.", "Pull request with screenshots of three positions.", "250 GNOT", "@days:6", "claim"] },
+    { "at": -14, "as": "realmkit", "fn": "PublishTask", "args": ["0", "Fuzz tests for the bech32 address parser", "Add fuzz tests for address parsing and fix any crashes found.", "development", "go, testing, security", "Fuzz target in CI. Every crash found has a regression test.", "Pull request.", "350 GNOT", "@days:4", "claim"] },
+    { "at": -12, "as": "gnopad", "fn": "PublishTask", "args": ["2", "Redesign the first-run onboarding", "New users drop off before writing their first realm.", "design", "figma, ux", "Clickable prototype of the first five minutes, tested with three people.", "Share the Figma prototype and a short findings doc.", "500 GNOT", "@days:9", "apply"] },
+    { "at": -5, "as": "opentask", "fn": "PublishTask", "args": ["3", "Embeddable reputation badge", "Serve an SVG badge at /badge/<address> showing verified contributions.", "development", "typescript, svg", "Renders in GitHub READMEs. Cached for an hour.", "Pull request.", "100 GNOT", "@days:14", "claim"] },
+    { "at": -4, "as": "opentask", "fn": "PublishTask", "args": ["3", "Logo and brand mark", "A mark and wordmark for OpenTask.", "design", "figma, branding", "Works at 16px and on dark and light grounds. SVG and PNG exports.", "Share the Figma file.", "", "@days:12", "apply"] },
+    { "at": -2, "as": "realmkit", "fn": "PublishTask", "args": ["0", "Translate the Getting Started guide to French", "Translate docs/getting-started into French.", "writing", "docs, i18n", "Code samples untouched. Reviewed by a native speaker.", "Pull request.", "80 GNOT", "@days:20", "claim"] },
+    { "at": -1, "as": "gnopad", "fn": "PublishTask", "args": ["2", "Write a guide: testing realms in the browser", "A step-by-step guide for running gno test inside Gnopad.", "writing", "docs, testing", "A newcomer can follow it start to finish in under 15 minutes.", "Link the doc.", "120 GNOT", "@days:18", "claim"] },
+
+    { "at": -41, "as": "ada", "fn": "ClaimTask", "args": ["0"] },
+    { "at": -37, "as": "ada", "fn": "SubmitWork", "args": ["0", "pr|https://github.com/realmkit/realmkit/pull/31\ndoc|https://realmkit.example/docs/avl-iteration", "Three examples with tests."] },
+    { "at": -36, "as": "realmkit", "fn": "Review", "args": ["0", "approve", "Clear examples, merged as-is."] },
+
+    { "at": -40, "as": "kofi", "fn": "ClaimTask", "args": ["1"] },
+    { "at": -34, "as": "kofi", "fn": "SubmitWork", "args": ["1", "pr|https://github.com/realmkit/realmkit/pull/36", "Root cause was a stale import graph."] },
+    { "at": -33, "as": "realmkit", "fn": "Review", "args": ["1", "approve", "Great root-cause write-up. Thank you."] },
+
+    { "at": -35, "as": "kofi", "fn": "ClaimTask", "args": ["2"] },
+    { "at": -29, "as": "kofi", "fn": "SubmitWork", "args": ["2", "pr|https://github.com/tidepool-gno/tidepool/pull/12\nreport|https://tidepool.example/reports/gas-benchmark", ""] },
+    { "at": -28, "as": "tidepool", "fn": "Review", "args": ["2", "approve", "Exactly what we needed for the audit."] },
+
+    { "at": -34, "as": "mei", "fn": "Apply", "args": ["3", "I've shipped two editor themes and can test contrast with real code samples."] },
+    { "at": -33, "as": "gnopad", "fn": "AssignTask", "args": ["3", "@addr:mei"] },
+    { "at": -27, "as": "mei", "fn": "SubmitWork", "args": ["3", "design|https://www.figma.com/file/gnopad-dark-theme\npr|https://github.com/gnopad/gnopad/pull/88", "Contrast report is on the last Figma page."] },
+    { "at": -26, "as": "opentask", "fn": "Review", "args": ["3", "approve", "Beautiful and accessible."] },
+
+    { "at": -29, "as": "kofi", "fn": "ClaimTask", "args": ["4"] },
+    { "at": -25, "as": "kofi", "fn": "SubmitWork", "args": ["4", "doc|https://tidepool.example/docs/fee-tiers-draft", ""] },
+    { "at": -24, "as": "tidepool", "fn": "Review", "args": ["4", "reject", "This covers the old fee tiers. Reopening for the current ones."] },
+    { "at": -23, "as": "ada", "fn": "ClaimTask", "args": ["4"] },
+    { "at": -19, "as": "ada", "fn": "SubmitWork", "args": ["4", "doc|https://tidepool.example/docs/fee-tiers\npr|https://github.com/tidepool-gno/tidepool/pull/17", "Three worked examples, checked against the contract."] },
+    { "at": -18, "as": "tidepool", "fn": "Review", "args": ["4", "approve", "Very readable."] },
+
+    { "at": -15, "as": "kofi", "fn": "ClaimTask", "args": ["5"] },
+    { "at": -6, "as": "kofi", "fn": "SubmitWork", "args": ["5", "pr|https://github.com/tidepool-gno/tidepool/pull/21", ""] },
+    { "at": -5, "as": "tidepool", "fn": "Review", "args": ["5", "revise", "Close! Range labels overflow on narrow positions. Please fix and resubmit."] },
+
+    { "at": -13, "as": "kofi", "fn": "ClaimTask", "args": ["6"] },
+    { "at": -2, "as": "kofi", "fn": "SubmitWork", "args": ["6", "pr|https://github.com/realmkit/realmkit/pull/44", "Found and fixed two crashes."] },
+
+    { "at": -11, "as": "mei", "fn": "Apply", "args": ["7", "I ran onboarding research for two IDEs last year."] },
+    { "at": -10, "as": "gnopad", "fn": "AssignTask", "args": ["7", "@addr:mei"] },
+
+    { "at": -3, "as": "mei", "fn": "Apply", "args": ["9", "Happy to make a mark that still reads at 16px."] }
+  ]
+}

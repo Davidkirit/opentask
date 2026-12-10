@@ -1,16 +1,19 @@
 // Two back ends behind one interface: the live realm (RPC + Adena) and an
-// in-memory demo that applies the same rules as gno/r/opentask/opentask.gno.
+// in-browser demo that applies the same rules as gno/r/opentask/opentask.gno.
+// Keep the demo rules in step with the realm and scripts/seed.sh.
 import { config } from "./config";
 import * as demo from "./mock";
-import type { Endorsement, Profile, Project, Task } from "./types";
+import { applyCall, derive, type RealmFunc, type World } from "./rules";
+import type { Contribution, Profile, Project, Task } from "./types";
+
+export { emptyProfile, encodeEvidence, type RealmFunc } from "./rules";
 
 export interface Snapshot {
   projects: Project[];
   tasks: Task[];
+  contributions: Contribution[];
   profiles: Record<string, Profile>;
 }
-
-export type RealmFunc = "CreateProject" | "PublishTask" | "ClaimTask" | "ReleaseTask" | "SubmitWork" | "Review" | "Endorse";
 
 export interface TxResult {
   hash: string;
@@ -20,6 +23,7 @@ export interface TxResult {
 export interface Backend {
   kind: "mock" | "chain";
   load(): Promise<Snapshot>;
+  task(id: number): Promise<Task>; // full detail: applications, submissions
   call(caller: string, fn: RealmFunc, args: string[]): Promise<TxResult>;
 }
 
@@ -65,23 +69,41 @@ type Adena = {
   GetAccount(): Promise<AdenaReply<{ address: string; chainId: string; status: string }>>;
   AddNetwork(n: { chainId: string; rpcUrl: string; chainName: string }): Promise<AdenaReply>;
   SwitchNetwork(chainId: string): Promise<AdenaReply>;
-  DoContract(tx: { messages: { type: string; value: unknown }[]; memo?: string }): Promise<AdenaReply<{ hash: string; height: string; deliverTx?: { ResponseBase?: { Log?: string; Error?: unknown } } }>>;
+  DoContract(tx: { messages: { type: string; value: unknown }[]; memo?: string }): Promise<
+    AdenaReply<{ hash: string; height: string; deliverTx?: { ResponseBase?: { Log?: string; Error?: unknown } } }>
+  >;
 };
 
 export function adena(): Adena | undefined {
   return typeof window === "undefined" ? undefined : (window as unknown as { adena?: Adena }).adena;
 }
 
+// List views from the chain are light; detail fields arrive with task(id).
+const LIGHT: Pick<Task, "description" | "requirements" | "instructions" | "applications" | "submissions"> = {
+  description: "", requirements: "", instructions: "", applications: [], submissions: [],
+};
+
 const chainBackend: Backend = {
   kind: "chain",
   async load() {
-    const [projects, tasks, contributors] = await Promise.all([
+    const [projects, tasks, contributions, contributors] = await Promise.all([
       qeval<Project[]>("GetProjects()"),
       qeval<Task[]>(`GetTasks("", -1)`),
+      qeval<Contribution[]>(`GetContributions("")`),
       qeval<Profile[]>("GetContributors()"),
     ]);
-    return { projects, tasks, profiles: Object.fromEntries(contributors.map((p) => [p.address, p])) };
+    // Applications are detail-only on the chain; the dashboard lists them per contributor,
+    // so fetch the detail of apply-mode opportunities (a handful) up front.
+    const details = await Promise.all(tasks.filter((t) => t.mode === "apply").map((t) => qeval<Task>(`GetTask(${t.id})`)));
+    const full = new Map(details.map((d) => [d.id, d]));
+    return {
+      projects,
+      tasks: tasks.map((t) => ({ ...LIGHT, ...t, ...(full.has(t.id) ? { applications: full.get(t.id)!.applications } : {}) })),
+      contributions,
+      profiles: Object.fromEntries(contributors.map((p) => [p.address, p])),
+    };
   },
+  task: (id) => qeval<Task>(`GetTask(${Number(id)})`),
   async call(caller, fn, args) {
     const w = adena();
     if (!w) throw new Error("Adena wallet not found");
@@ -95,14 +117,12 @@ const chainBackend: Backend = {
 
 /* ---------------- demo ---------------- */
 
-const MAX_ACTIVE_CLAIMS = 3;
+const DEMO_KEY = "opentask:demo-state:v2";
 
-const DEMO_KEY = "opentask:demo-state:v1";
-
-type DemoState = Snapshot & { clock: number; height: number; savedAt?: number };
+type DemoState = World & { height: number; savedAt?: number };
 
 function freshDemo(): DemoState {
-  return structuredClone({ projects: demo.projects, tasks: demo.tasks, profiles: demo.profiles, clock: demo.NOW, height: 48210 });
+  return { ...demo.world(), height: 48210 };
 }
 
 // Demo actions survive a reload, so a walkthrough can move between pages and tabs.
@@ -124,105 +144,21 @@ export function resetDemo() {
 
 function createDemo(): Backend {
   const st = loadDemo();
-  const { projects, tasks, profiles } = st;
-
-  const prof = (a: string) =>
-    (profiles[a] ??= { address: a, accepted: 0, submissions: 0, rejected: 0, activeClaims: 0, projects: [], skills: {}, acceptedTasks: [], endorsements: [] });
-  const task = (id: string) => {
-    const t = tasks[Number(id)];
-    if (!t) throw new Error("task not found");
-    return t;
-  };
-  const project = (id: string | number) => {
-    const p = projects[Number(id)];
-    if (!p) throw new Error("project not found");
-    return p;
-  };
-  const must = (ok: boolean, msg: string) => {
-    if (!ok) throw new Error(msg);
-  };
-
-  const fns: Record<RealmFunc, (caller: string, a: string[]) => void> = {
-    CreateProject(caller, [name, description, repoURL]) {
-      must(name.trim() !== "", "name required");
-      projects.push({ id: projects.length, name: name.trim(), description, repoURL, maintainer: caller, createdAt: st.clock });
-    },
-    PublishTask(caller, [pid, title, description, skills, reward, deadline]) {
-      must(project(pid).maintainer === caller, "only the maintainer can publish tasks");
-      must(title.trim() !== "", "title required");
-      const dl = Number(deadline);
-      must(dl === 0 || dl > st.clock, "deadline must be in the future");
-      tasks.push({
-        id: tasks.length, projectId: Number(pid), title: title.trim(), description,
-        skills: skills.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
-        reward, deadline: dl, overdue: false, status: "open", contributor: "", workURL: "", feedback: "", endorsed: false,
-        createdAt: st.clock, claimedAt: 0, submittedAt: 0, reviewedAt: 0,
-      });
-    },
-    ClaimTask(caller, [id]) {
-      const t = task(id);
-      must(t.status === "open", "task is not open");
-      must(project(t.projectId).maintainer !== caller, "maintainers cannot claim their own tasks");
-      must(!(t.deadline > 0 && st.clock > t.deadline), "task deadline has passed");
-      const p = prof(caller);
-      must(p.activeClaims < MAX_ACTIVE_CLAIMS, "too many active claims: finish or release one first");
-      p.activeClaims++;
-      Object.assign(t, { status: "claimed", contributor: caller, claimedAt: st.clock });
-    },
-    ReleaseTask(caller, [id]) {
-      const t = task(id);
-      must(t.status === "claimed" || t.status === "rejected", "task is not claimed");
-      must(caller === t.contributor || caller === project(t.projectId).maintainer, "only the contributor or maintainer can release a task");
-      prof(t.contributor).activeClaims--;
-      Object.assign(t, { status: "open", contributor: "", workURL: "", feedback: "", claimedAt: 0, submittedAt: 0, reviewedAt: 0 });
-    },
-    SubmitWork(caller, [id, url]) {
-      const t = task(id);
-      must(t.contributor === caller, "only the assigned contributor can submit");
-      must(t.status === "claimed" || t.status === "rejected", "task is not awaiting a submission");
-      must(url.trim() !== "", "work URL required");
-      Object.assign(t, { workURL: url, status: "submitted", submittedAt: st.clock });
-      prof(caller).submissions++;
-    },
-    Review(caller, [id, accept, feedback]) {
-      const t = task(id);
-      must(project(t.projectId).maintainer === caller, "only the maintainer can review");
-      must(t.status === "submitted", "nothing to review");
-      Object.assign(t, { feedback, reviewedAt: st.clock });
-      const p = prof(t.contributor);
-      if (accept !== "true") {
-        t.status = "rejected";
-        p.rejected++;
-        return;
-      }
-      t.status = "accepted";
-      p.activeClaims--;
-      p.accepted++;
-      p.acceptedTasks.push(t.id);
-      if (!p.projects.includes(t.projectId)) p.projects.push(t.projectId);
-      for (const s of t.skills) p.skills[s] = (p.skills[s] ?? 0) + 1;
-    },
-    Endorse(caller, [id, note]) {
-      const t = task(id);
-      must(project(t.projectId).maintainer === caller, "only the maintainer can endorse");
-      must(t.status === "accepted", "only accepted work can be endorsed");
-      must(!t.endorsed, "already endorsed");
-      must(note.trim().length > 0 && note.trim().length <= 280, "note must be 1-280 characters");
-      t.endorsed = true;
-      const e: Endorsement = { taskId: t.id, from: caller, note: note.trim(), createdAt: st.clock };
-      prof(t.contributor).endorsements.push(e);
-    },
-  };
-
   return {
     kind: "mock",
     async load() {
-      return structuredClone({ projects, tasks, profiles });
+      const { projects, tasks, contributions, profiles } = st;
+      return derive(structuredClone({ projects, tasks, contributions, profiles }), st.clock);
+    },
+    async task(id) {
+      const t = st.tasks[id];
+      if (!t) throw new Error("opportunity not found");
+      return structuredClone(t);
     },
     async call(caller, fn, args) {
       await new Promise((r) => setTimeout(r, 700)); // feel like a block
       st.clock = Math.max(st.clock + 60, Math.floor(Date.now() / 1000));
-      fns[fn](caller, args);
+      applyCall(st, caller, fn, args);
       st.height++;
       st.savedAt = Date.now();
       window.localStorage.setItem(DEMO_KEY, JSON.stringify(st));
@@ -238,13 +174,13 @@ export function backend(): Backend {
 
 // Realm panics come back wrapped in VM noise; keep the sentence a person can act on.
 const friendly: [RegExp, string][] = [
-  [/task is not open/, "Someone already claimed this task."],
-  [/maintainers cannot claim/, "Maintainers can't claim their own project's tasks."],
-  [/too many active claims/, "You already hold 3 tasks. Finish or release one first."],
-  [/deadline has passed/, "This task's deadline has passed."],
-  [/deadline must be in the future/, "Pick a deadline in the future."],
-  [/only the maintainer/, "Only this project's maintainer can do that."],
-  [/only the assigned contributor/, "Only the contributor who claimed this task can submit."],
+  [/opportunity is not open/, "Someone else already has this opportunity."],
+  [/admins cannot take their own/, "Project admins can't take their own project's opportunities."],
+  [/too many active tasks/, "You already hold 3 opportunities. Finish or release one first."],
+  [/deadline has passed/, "This opportunity's deadline has passed."],
+  [/cannot verify your own work/, "You can't verify your own work."],
+  [/only a project admin/, "Only this project's admins can do that."],
+  [/only the assigned contributor/, "Only the assigned contributor can submit."],
   [/rejected by (the )?user|user (rejected|denied|cancel)|TRANSACTION_REJECTED/i, "You cancelled the transaction in your wallet."],
   [/insufficient/i, "Your account doesn't have enough GNOT for gas. Get some from the faucet."],
 ];

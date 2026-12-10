@@ -10,10 +10,25 @@ import { DEMO_WALLETS, useOpenTask } from "@/lib/store";
 import { Mark } from "./ui";
 
 const LINKS = [
-  { href: "/tasks", label: "Tasks" },
+  { href: "/discover", label: "Discover" },
   { href: "/projects", label: "Projects" },
+  { href: "/talent", label: "Talent" },
   { href: "/dashboard", label: "Dashboard" },
 ];
+
+// After a wallet connects, ask for a profile until there is one.
+function ProfilePrompt({ path }: { path: string }) {
+  const { account, data } = useOpenTask();
+  if (!account || !data || data.profiles[account]?.handle || path.startsWith("/dashboard")) return null;
+  return (
+    <div className="border-t border-line bg-surface">
+      <div className="wrap flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+        <span className="text-muted">Add a handle and your skills so projects can find you.</span>
+        <Link href="/dashboard" className="link text-accent">Set up your profile</Link>
+      </div>
+    </div>
+  );
+}
 
 export function Nav() {
   const path = usePathname();
@@ -21,12 +36,12 @@ export function Nav() {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
+    <header className="nav fixed inset-x-0 top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 btn btn-primary">
         Skip to content
       </a>
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
-        <Link href="/" className="flex items-center gap-2.5 font-medium tracking-tight" aria-label="OpenTask home">
+      <div className="wrap flex h-16 items-center gap-6">
+        <Link href="/" className="flex min-h-11 items-center gap-2.5 font-medium tracking-tight" aria-label="OpenTask home">
           <Mark />
           <span className="text-lg">OpenTask</span>
         </Link>
@@ -45,7 +60,7 @@ export function Nav() {
           <WalletButton />
         </div>
         <button
-          className="btn btn-ghost ml-auto md:hidden"
+          className="btn btn-ghost ml-auto h-11 md:hidden"
           aria-expanded={open}
           aria-controls="mobile-menu"
           onClick={() => setOpenAt(open ? null : path)}
@@ -53,6 +68,7 @@ export function Nav() {
           {open ? "Close" : "Menu"}
         </button>
       </div>
+      <ProfilePrompt path={path} />
       {open && (
         <div id="mobile-menu" className="fixed inset-x-0 top-16 bottom-0 z-40 flex flex-col gap-2 bg-bg px-5 py-6 md:hidden">
           {LINKS.map((l) => (
@@ -70,7 +86,8 @@ export function Nav() {
 }
 
 export function WalletButton({ full = false }: { full?: boolean }) {
-  const { account, connect, disconnect, connecting } = useOpenTask();
+  const { account, connect, disconnect, connecting, data } = useOpenTask();
+  const handle = account ? data?.profiles[account]?.handle : undefined;
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -103,14 +120,14 @@ export function WalletButton({ full = false }: { full?: boolean }) {
         {account ? (
           <>
             <span className="size-2 rounded-full bg-st-accepted" aria-hidden />
-            <span className="font-mono">{shortAddr(account)}</span>
+            <span className={handle ? "" : "font-mono"}>{handle ? `@${handle}` : shortAddr(account)}</span>
           </>
         ) : (
           "Try a demo wallet"
         )}
       </button>
       {menu && (
-        <div role="menu" className={`card absolute right-0 z-50 mt-2 w-72 p-1.5 shadow-2xl shadow-black/50 ${full ? "left-0 w-auto" : ""}`}>
+        <div role="menu" className={`card absolute right-0 z-50 mt-2 w-80 p-1.5 shadow-2xl shadow-black/50 ${full ? "left-0 w-auto" : ""}`}>
           {account && (
             <Link role="menuitem" href={`/u/${account}`} className="block rounded-md px-3 py-2.5 text-sm hover:bg-raised" onClick={() => setMenu(false)}>
               My profile
@@ -123,14 +140,14 @@ export function WalletButton({ full = false }: { full?: boolean }) {
                 <button
                   key={d.address}
                   role="menuitem"
-                  className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm hover:bg-raised ${account === d.address ? "text-accent" : ""}`}
+                  className={`flex w-full flex-col rounded-md px-3 py-2 text-left text-sm hover:bg-raised ${account === d.address ? "text-accent" : ""}`}
                   onClick={() => {
                     connect(d.address);
                     setMenu(false);
                   }}
                 >
-                  {d.label}
-                  <span className="font-mono text-xs text-muted">{shortAddr(d.address)}</span>
+                  <span>{d.label}</span>
+                  <span className="text-xs text-muted">{d.hint}</span>
                 </button>
               ))}
             </>
