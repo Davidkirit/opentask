@@ -7,3 +7,9 @@ build/
 *.log
 .vscode/
 .idea/
+
+# local dev keys made by scripts/seed.sh
+scripts/.gnokey-dev/
+
+# Claude Code local files
+.claude/
