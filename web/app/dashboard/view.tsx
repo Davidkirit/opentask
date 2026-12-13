@@ -72,13 +72,13 @@ function ContributorTab({ data, me }: { data: Snapshot; me: string }) {
       <div className="flex min-w-0 flex-col gap-10">
         {!p.handle && (
           <div className="card border-accent/50 p-5">
-            <h2 className="font-medium">Set up your profile first</h2>
+            <h2 className="text-lg font-medium">Set up your profile first</h2>
             <p className="mt-1 text-sm text-muted">A handle and your skills help projects pick you. Your verified work is added automatically.</p>
           </div>
         )}
         {revisions.length > 0 && (
           <div className="card border-st-claimed/50 p-5">
-            <h2 className="font-medium">Changes requested on {revisions.length === 1 ? "one submission" : `${revisions.length} submissions`}</h2>
+            <h2 className="text-lg font-medium">Changes requested on {revisions.length === 1 ? "one submission" : `${revisions.length} submissions`}</h2>
             <ul className="mt-2 flex flex-col gap-1 text-sm">
               {revisions.map((t) => <li key={t.id}><Link href={`/opportunities/${t.id}`} className="link">{t.title}</Link></li>)}
             </ul>
@@ -94,7 +94,7 @@ function ContributorTab({ data, me }: { data: Snapshot; me: string }) {
               <SkillBars skills={p.provenSkills} limit={6} />
             </div>
             <div className="card flex flex-col gap-3 p-5 text-sm">
-              <h3 className="font-medium">Track record</h3>
+              <h3 className="text-lg font-medium">Track record</h3>
               <Line k="Submissions" v={p.submissions} />
               <Line k="Revisions requested" v={p.revisions} />
               <Line k="Rejected" v={p.rejections} />
@@ -157,7 +157,7 @@ function ProfileForm({ me }: { me: string }) {
       }}
     >
       <div>
-        <h2 className="font-medium">{p.handle ? "Your profile" : "Create your profile"}</h2>
+        <h2 className="text-lg font-medium">{p.handle ? "Your profile" : "Create your profile"}</h2>
         <p className="mt-1 text-xs text-muted">Public{config.source === "chain" ? " and on-chain" : ""}. Don&rsquo;t add an email, phone or real address.</p>
       </div>
       <div>
@@ -344,7 +344,7 @@ function CreateProject() {
         if (await act("Register project", "CreateProject", [f.name.trim(), f.description.trim(), f.logo.trim(), f.links])) setF(blank);
       }}
     >
-      <h2 className="font-medium">Register a project</h2>
+      <h2 className="text-lg font-medium">Register a project</h2>
       <div>
         <label className="label" htmlFor="pname">Name</label>
         <input id="pname" className="field" required maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -390,7 +390,7 @@ function PublishForm({ projects }: { projects: Project[] }) {
         if (ok) setF({ ...blank, project: f.project });
       }}
     >
-      <h2 className="font-medium">Publish an opportunity</h2>
+      <h2 className="text-lg font-medium">Publish an opportunity</h2>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="tproj">Project</label>

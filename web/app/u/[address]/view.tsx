@@ -49,7 +49,7 @@ export function ProfilePage() {
         <div className="flex min-w-0 flex-col gap-10">
           <ProfileStats profile={p} />
 
-          <section>
+          <section data-tour="verified">
             <h2 className="mb-1 flex items-center gap-2 text-xl font-medium"><ShieldIcon className="size-4 text-st-accepted" /> Verified work</h2>
             <p className="mb-4 text-sm text-muted">
               Approved by a project admin{config.source === "chain" ? " and recorded on Gno.land" : ""}. Nobody can verify their own work.

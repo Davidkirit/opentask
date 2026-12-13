@@ -13,3 +13,6 @@ scripts/.gnokey-dev/
 
 # Claude Code local files
 .claude/
+
+# Hallmark design check output
+web/.hallmark/

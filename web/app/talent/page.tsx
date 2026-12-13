@@ -74,7 +74,7 @@ export default function TalentPage() {
                 {top.map(([s, n]) => <SkillChip key={s} skill={s} count={n} />)}
                 {top.length === 0 && <span className="text-sm text-muted">No proven skills yet</span>}
               </div>
-              <div className="mt-auto flex gap-5 whitespace-nowrap border-t border-line pt-3 font-mono text-sm">
+              <div className="mt-auto flex flex-wrap gap-x-5 gap-y-1 whitespace-nowrap border-t border-line pt-3 font-mono text-sm">
                 <span>{p.contributions.length} <span className="text-muted">verified</span></span>
                 <span>{p.projects.length} <span className="text-muted">projects</span></span>
                 <span>{rate === null ? "—" : `${rate}%`} <span className="text-muted">approved</span></span>

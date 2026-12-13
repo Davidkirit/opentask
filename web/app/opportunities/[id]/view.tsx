@@ -73,14 +73,14 @@ export function OpportunityPage() {
             <StatusBadge status={task.status} overdue={task.overdue} />
           </div>
           <h1 className="text-3xl font-medium leading-tight tracking-tight sm:text-4xl">{task.title}</h1>
-          <div className="overflow-x-auto"><Stepper status={task.status} /></div>
+          <div data-tour="stepper" className="overflow-x-auto"><Stepper status={task.status} /></div>
           {task.description && <p className="whitespace-pre-line text-lg leading-relaxed text-ink/85">{task.description}</p>}
           <div className="flex flex-wrap gap-1.5">
             {task.skills.map((s) => <SkillChip key={s} skill={s} />)}
           </div>
 
           {task.requirements && (
-            <Block title="Requirements and acceptance criteria"><p className="whitespace-pre-line text-ink/90">{task.requirements}</p></Block>
+            <div data-tour="criteria"><Block title="Requirements and acceptance criteria"><p className="whitespace-pre-line text-ink/90">{task.requirements}</p></Block></div>
           )}
           {task.instructions && (
             <Block title="How to submit"><p className="whitespace-pre-line text-ink/90">{task.instructions}</p></Block>
@@ -90,7 +90,7 @@ export function OpportunityPage() {
         </article>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="card divide-y divide-line">
+          <div data-tour="facts" className="card divide-y divide-line">
             <Row k="Category"><CategoryTag category={task.category} /></Row>
             <Row k="How to take it">
               <span className="flex items-center gap-2"><ModeTag mode={task.mode} />{task.mode === "claim" ? "First come" : "Admins choose"}</span>
@@ -112,7 +112,7 @@ export function OpportunityPage() {
             )}
             <div className="px-4 py-3"><Proof sub={`t/${task.id}`} label="See this record on Gno.land" /></div>
           </div>
-          <Actions task={task} project={project} />
+          <div data-tour="actions"><Actions task={task} project={project} /></div>
         </aside>
       </div>
     </div>
@@ -290,7 +290,7 @@ function Actions({ task, project }: { task: Task; project: Project }) {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="card flex flex-col gap-4 p-5">
-      <h2 className="font-medium">{title}</h2>
+      <h2 className="text-lg font-medium">{title}</h2>
       {children}
     </div>
   );

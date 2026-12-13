@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Atkinson_Hyperlegible_Mono, Host_Grotesk } from "next/font/google";
 import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Tour } from "@/components/Tour";
 import { TxToast } from "@/components/TxToast";
 import { config } from "@/lib/config";
 import { OpenTaskProvider } from "@/lib/store";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Console's two faces: Host Grotesk for what a person reads, Atkinson Hyperlegible Mono for what the chain wrote.
+const host = Host_Grotesk({ variable: "--font-host-grotesk", subsets: ["latin"], weight: ["400", "500"] });
+const atkinson = Atkinson_Hyperlegible_Mono({ variable: "--font-atkinson-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   title: { default: "OpenTask: real work from open projects, verified on Gno.land", template: "%s · OpenTask" },
@@ -27,38 +29,28 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#0a0d14" };
+export const viewport: Viewport = { themeColor: "#1a1d22" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-type="software" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" data-type="software" suppressHydrationWarning className={`${host.variable} ${atkinson.variable} h-full antialiased`}>
       <head>
         <meta name="page-type" content="software" />
         <meta name="site-kind" content="software" />
-        {/* the kit's hero entrance and moment hooks (design-taste-frontend motion.md, moments.md) */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700);" +
-              "document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500);" +
-              // React renders the figures after the data loads, so the page mounts its moment itself
-              "window.__momentsManual=true;",
-          }}
-        />
-        <link rel="modulepreload" href="/assets/moments/moments.js" />
-        <link rel="modulepreload" href="/assets/moments/lib.js" />
-        <link rel="modulepreload" href="/assets/moments/counter-rolls/moment.js" />
       </head>
       <body className="flex min-h-full flex-col font-sans">
         <OpenTaskProvider>
-          <Suspense fallback={<header className="nav fixed inset-x-0 top-0 z-40 h-16 border-b border-line bg-bg" />}>
+          <Suspense fallback={<header className="nav fixed inset-x-0 top-0 z-40 h-[72px] border-b border-rule bg-paper-2" />}>
             <Nav />
           </Suspense>
-          <main id="main" className="flex-1 pt-16">
+          <main id="main" className="flex-1 pt-[var(--nav-h,4rem)]">
             {children}
           </main>
           <Suspense fallback={null}>
             <SiteFooter />
+          </Suspense>
+          <Suspense fallback={null}>
+            <Tour />
           </Suspense>
           <TxToast />
         </OpenTaskProvider>

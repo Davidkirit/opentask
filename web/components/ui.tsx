@@ -4,22 +4,21 @@ import { shortAddr } from "@/lib/format";
 import type { TaskStatus } from "@/lib/types";
 
 const STATUS: Record<TaskStatus, { label: string; cls: string }> = {
-  open: { label: "Open", cls: "text-st-open border-st-open/40 bg-st-open/10" },
-  assigned: { label: "In progress", cls: "text-st-claimed border-st-claimed/40 bg-st-claimed/10" },
-  submitted: { label: "In review", cls: "text-st-submitted border-st-submitted/40 bg-st-submitted/10" },
-  revision: { label: "Revision requested", cls: "text-st-rejected border-st-rejected/40 bg-st-rejected/10" },
-  approved: { label: "Verified", cls: "text-st-accepted border-st-accepted/40 bg-st-accepted/10" },
+  open: { label: "Open", cls: "text-cool border-cool/40 bg-cool-soft" },
+  assigned: { label: "In progress", cls: "text-accent border-accent/40 bg-accent-soft" },
+  submitted: { label: "In review", cls: "text-ink-2 border-rule-2 bg-paper-3" },
+  revision: { label: "Revision requested", cls: "text-bad border-bad/40 bg-bad-soft" },
+  approved: { label: "Verified", cls: "text-ok border-ok/40 bg-ok-soft" },
 };
 
 export function StatusBadge({ status, overdue }: { status: TaskStatus; overdue?: boolean }) {
   const s = STATUS[status];
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${s.cls}`}>
-        <span className="size-1.5 rounded-full bg-current" aria-hidden />
+      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${s.cls}`}>
         {s.label}
       </span>
-      {overdue && <span className="rounded-sm border border-st-rejected/40 px-2 py-0.5 text-xs text-st-rejected">Overdue</span>}
+      {overdue && <span className="rounded-sm border border-bad/40 bg-bad-soft px-2 py-0.5 text-xs font-medium text-bad">Overdue</span>}
     </span>
   );
 }
@@ -42,14 +41,14 @@ export function Stepper({ status }: { status: TaskStatus }) {
           <li key={s.key} className="flex items-center gap-2">
             <span
               className={`flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 font-medium ${
-                isRevision ? "bg-st-rejected/15 text-st-rejected" : done ? "bg-accent/15 text-accent" : "bg-raised text-muted"
+                isRevision ? "bg-bad-soft text-bad" : i === reached ? "bg-accent-soft text-accent" : done ? "bg-paper-3 text-ink-2" : "bg-paper-3 text-muted"
               }`}
               aria-current={i === reached ? "step" : undefined}
             >
-              <span className="font-mono">{i + 1}</span>
+              <span className="measured">{i + 1}</span>
               {isRevision ? "Revision requested" : s.label}
             </span>
-            {i < STEPS.length - 1 && <span className={`h-px w-4 sm:w-8 ${i < reached ? "bg-accent/60" : "bg-line"}`} aria-hidden />}
+            {i < STEPS.length - 1 && <span className={`h-px w-4 sm:w-8 ${i < reached ? "bg-rule-2" : "bg-rule"}`} aria-hidden />}
           </li>
         );
       })}
@@ -58,12 +57,12 @@ export function Stepper({ status }: { status: TaskStatus }) {
 }
 
 const CATEGORY: Record<string, { label: string; cls: string }> = {
-  development: { label: "Development", cls: "text-[#7cc4ff]" },
-  design: { label: "Design", cls: "text-[#ff9fb2]" },
-  writing: { label: "Writing", cls: "text-[#f2d37a]" },
-  research: { label: "Research", cls: "text-[#8be0c8]" },
-  marketing: { label: "Marketing", cls: "text-[#ffb37a]" },
-  community: { label: "Community", cls: "text-[#9fe38a]" },
+  development: { label: "Development", cls: "" },
+  design: { label: "Design", cls: "" },
+  writing: { label: "Writing", cls: "" },
+  research: { label: "Research", cls: "" },
+  marketing: { label: "Marketing", cls: "" },
+  community: { label: "Community", cls: "" },
 };
 
 export function categoryLabel(c: string) {
@@ -71,10 +70,9 @@ export function categoryLabel(c: string) {
 }
 
 export function CategoryTag({ category }: { category: string }) {
-  const c = CATEGORY[category] ?? { label: category, cls: "text-muted" };
+  const c = CATEGORY[category] ?? { label: category, cls: "" };
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${c.cls}`}>
-      <span className="size-1.5 rounded-[1px] bg-current" aria-hidden />
+    <span className={`inline-flex items-center rounded-sm border border-rule px-1.5 py-0.5 text-xs font-medium text-ink-2 ${c.cls}`}>
       {c.label}
     </span>
   );
@@ -82,8 +80,8 @@ export function CategoryTag({ category }: { category: string }) {
 
 export function ModeTag({ mode }: { mode: "claim" | "apply" }) {
   return (
-    <span className="rounded-sm border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted" title={mode === "claim" ? "First come, first served" : "Admins choose from applicants"}>
-      {mode === "claim" ? "claim" : "apply"}
+    <span className="rounded-sm border border-rule px-1.5 py-0.5 text-xs text-muted" title={mode === "claim" ? "First come, first served" : "Admins choose from applicants"}>
+      {mode === "claim" ? "Claim" : "Apply"}
     </span>
   );
 }
@@ -100,7 +98,7 @@ export function EvidenceList({ evidence }: { evidence: { kind: string; url: stri
       {evidence.map((e) => (
         <li key={e.url} className="flex min-w-0 items-center gap-2 text-sm">
           <span className="shrink-0 text-xs text-muted">{evidenceLabel(e.kind)}</span>
-          <a href={e.url} target="_blank" rel="noopener noreferrer" className="link flex min-h-11 min-w-0 items-center break-all font-mono text-accent sm:min-h-0">
+          <a href={e.url} target="_blank" rel="noopener noreferrer" className="link measured flex min-h-11 min-w-0 items-center break-all text-ink-2 sm:min-h-0">
             {e.url.replace(/^https?:\/\//, "")}
           </a>
         </li>
@@ -116,7 +114,7 @@ export function ProjectLogo({ name, url, size = "size-10" }: { name: string; url
   }
   const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <span className={`${size} flex shrink-0 items-center justify-center rounded-md border border-line bg-raised font-mono text-sm font-medium text-accent`} aria-hidden>
+    <span className={`${size} flex shrink-0 items-center justify-center rounded-md border border-rule bg-paper-3 text-sm font-medium text-ink`} aria-hidden>
       {initials}
     </span>
   );
@@ -124,9 +122,9 @@ export function ProjectLogo({ name, url, size = "size-10" }: { name: string; url
 
 export function SkillChip({ skill, count }: { skill: string; count?: number }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-sm border border-line bg-raised px-2 py-0.5 font-mono text-xs text-ink/85">
+    <span className="inline-flex items-center gap-1 rounded-sm border border-rule bg-paper-3 px-2 py-0.5 text-xs text-ink-2">
       {skill}
-      {count !== undefined && <span className="text-accent">×{count}</span>}
+      {count !== undefined && <span className="measured text-cool">×{count}</span>}
     </span>
   );
 }
@@ -151,7 +149,7 @@ export function Proof({ sub, label = "Verify on Gno.land" }: { sub: string; labe
     );
   }
   return (
-    <a href={proofURL(sub)} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-xs text-st-accepted hover:underline">
+    <a href={proofURL(sub)} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-xs text-ok hover:underline">
       <ShieldIcon /> {label}
     </a>
   );
@@ -170,9 +168,9 @@ export function Mark({ className = "size-7" }: { className?: string }) {
   // "OT" mark: an open ring (O) with a T rising through its gap.
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="6" fill="#5ab9fc" />
-      <path d="M16 8.5a7.5 7.5 0 1 0 7.2 9.6" fill="none" stroke="#0a0d14" strokeWidth="3" strokeLinecap="round" />
-      <path d="M17 12h8M21 12v11" stroke="#0a0d14" strokeWidth="3" strokeLinecap="round" />
+      <rect width="32" height="32" rx="6" fill="var(--color-brand)" />
+      <path d="M16 8.5a7.5 7.5 0 1 0 7.2 9.6" fill="none" stroke="var(--color-brand-ink)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M17 12h8M21 12v11" stroke="var(--color-brand-ink)" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -185,8 +183,8 @@ export function PageHead({ title, sub, action }: { title: string; sub?: string; 
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>
-        {sub && <p className="mt-2 max-w-2xl text-muted">{sub}</p>}
+        <h1 className="text-4xl sm:text-5xl">{title}</h1>
+        {sub && <p className="lead mt-3 text-ink-2">{sub}</p>}
       </div>
       {action}
     </div>
@@ -206,12 +204,11 @@ export function Avatar({ address, size = "size-11" }: { address: string; size?: 
   // Deterministic identicon-style tile from the address, so every profile looks distinct.
   let h = 0;
   for (const c of address) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const hue = 185 + (h % 45); // stays in the blue-teal family, never violet
-  const cells = Array.from({ length: 9 }, (_, i) => (h >> i) & 1);
+    const cells = Array.from({ length: 9 }, (_, i) => (h >> i) & 1);
   return (
-    <span className={`grid ${size} shrink-0 grid-cols-3 gap-0.5 rounded-md bg-raised p-1.5`} aria-hidden>
+    <span className={`grid ${size} shrink-0 grid-cols-3 gap-0.5 rounded-md border border-rule bg-paper-3 p-1.5`} aria-hidden>
       {cells.map((on, i) => (
-        <span key={i} className="rounded-[1px]" style={{ background: on ? `hsl(${hue} 85% 66%)` : "transparent" }} />
+        <span key={i} className={`rounded-[1px] ${on ? "bg-accent" : ""}`} />
       ))}
     </span>
   );
