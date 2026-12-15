@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { OpportunityCard } from "@/components/OpportunityCard";
-import { Empty, PageHead, Skeleton, categoryLabel } from "@/components/ui";
+import { OpportunityRow } from "@/components/OpportunityRow";
+import { Arrow, Empty, FolderTabs, PageHead, RowSkeletons, categoryLabel } from "@/components/ui";
 import { useOpenTask } from "@/lib/store";
 import { ALL_CATEGORIES, MVP_CATEGORIES } from "@/lib/types";
 
@@ -53,29 +53,16 @@ export function DiscoverPage() {
   const count = (c: string) => data?.tasks.filter((t) => matchStatus(t.status) && (!c || t.category === c)).length ?? 0;
 
   return (
-    <div className="wrap py-12">
+    <>
       <PageHead
-        title="Discover opportunities"
+        title="Discover"
         sub="Real tasks from real projects. Browse freely; you only need a wallet to take one."
-        action={<Link href="/dashboard?tab=projects" className="btn btn-ghost">Publish an opportunity</Link>}
-      />
-
-      <div className="mb-6 flex flex-col gap-3">
-        <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Category">
-          {["", ...categories].map((c) => (
-            <button
-              key={c || "all"}
-              role="tab"
-              aria-selected={category === c}
-              onClick={() => setCategory(c)}
-              className={`btn h-10 shrink-0 px-3 ${category === c ? "border border-muted/50 bg-raised text-ink" : "border border-line text-muted hover:text-ink"}`}
-            >
-              {c ? categoryLabel(c) : "All categories"}
-              <span className="font-mono text-xs text-muted">{count(c)}</span>
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_10rem_11rem_11rem]">
+        action={<Link href="/dashboard?tab=projects" className="btn btn-line h-12 px-5">Publish an opportunity <Arrow /></Link>}
+      >
+        <FolderTabs label="Category" value={category} onChange={setCategory} tabs={["", ...categories].map((c) => ({ v: c, label: c ? categoryLabel(c) : "Everything", n: data ? count(c) : undefined }))} />
+      </PageHead>
+      <div className="wrap page-body is-foldered">
+        <div className="mb-10 grid grid-cols-2 gap-3 max-sm:[&>#q]:col-span-2 max-sm:[&>#status]:col-span-2 sm:grid-cols-[1fr_10rem_11rem_11rem]">
           <label className="sr-only" htmlFor="q">Search opportunities</label>
           <input id="q" className="field" placeholder="Search titles, skills and projects" value={q} onChange={(e) => setQ(e.target.value)} />
           <label className="sr-only" htmlFor="status">Status</label>
@@ -93,14 +80,9 @@ export function DiscoverPage() {
             {data?.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </div>
-      </div>
 
       {error && <Empty title="Couldn't reach the realm">{error}</Empty>}
-      {!data && !error && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-56" />)}
-        </div>
-      )}
+      {!data && !error && <RowSkeletons n={6} />}
       {data && shown.length === 0 && (
         <Empty title={data.tasks.length ? "No opportunities match these filters" : "No opportunities yet"}>
           {data.tasks.length ? (
@@ -113,10 +95,11 @@ export function DiscoverPage() {
         </Empty>
       )}
       {data && shown.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {shown.map((t) => <OpportunityCard key={t.id} task={t} project={data.projects[t.projectId]} />)}
+        <div key={`${category}${status}`} className="board swap-in">
+          {shown.map((t) => <OpportunityRow key={t.id} task={t} project={data.projects[t.projectId]} />)}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

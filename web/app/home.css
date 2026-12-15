@@ -1,0 +1,111 @@
+/* The landing page. Amber is a person's work, so the hero and the close stand on it;
+   blue is the chain, so it only appears where a record is written. */
+
+.on-amber {
+  --dial-ink: oklch(20% 0.04 70);
+  --dial-chain: oklch(43% 0.21 264);
+  --amber-ink: oklch(20% 0.04 70);
+  --amber-ink-2: oklch(33% 0.055 70);
+  --color-focus: var(--amber-ink);
+  background: var(--color-accent);
+  color: var(--amber-ink);
+}
+.on-amber ::selection { background: var(--amber-ink); color: var(--color-accent); }
+.btn-ink { background: var(--amber-ink); color: var(--color-ink); border: 1px solid var(--amber-ink); }
+.btn-ink:hover { background: oklch(28% 0.045 70); }
+.btn-line { background: transparent; color: var(--amber-ink); border: 1px solid oklch(20% 0.04 70 / 0.55); }
+.btn-line:hover { border-color: var(--amber-ink); background: oklch(20% 0.04 70 / 0.08); }
+.btn .arr { transition: transform var(--dur-short) var(--ease-out); }
+.btn:hover .arr { transform: translateX(4px); }
+
+/* ---------- Hero: the headline is split across the dial ---------- */
+
+.hero { --h: max(540px, calc(100svh - var(--nav-h, 72px))); --type: clamp(2.75rem, min(8.9vw, 16.5svh), 8.25rem); position: relative; overflow: clip; overflow-anchor: none; }
+.hero-stage { position: relative; min-height: var(--h); display: grid; grid-template-columns: minmax(0, 1fr); }
+.hero-stage > * { grid-area: 1 / 1; }
+.hero h1 {
+  max-width: none; z-index: 2; pointer-events: none; padding-block: 28px 34px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-size: var(--type); line-height: 0.95; letter-spacing: -0.05em; text-wrap: nowrap;
+}
+.hero h1 > span { width: fit-content; -webkit-text-stroke: 0.54em var(--color-accent); paint-order: stroke fill; stroke-linejoin: round; animation: hero-line 900ms var(--ease-out) both; }
+.hero h1 > span + span { align-self: flex-end; animation-delay: 110ms; }
+@keyframes hero-line { from { opacity: 0; translate: 0 0.35em; } }
+
+.hero-say { z-index: 3; align-self: end; width: min(312px, 24vw); padding-bottom: 44px; display: flex; flex-direction: column; gap: 22px; animation: hero-line 700ms var(--ease-out) 260ms both; }
+.hero-say p { font-size: 1.1875rem; line-height: 1.42; color: var(--amber-ink); }
+.hero-say .btn { width: 100%; justify-content: space-between; }
+
+.dial { position: relative; place-self: center; width: min(48vw, calc(var(--h) - 28px), 800px); aspect-ratio: 1; touch-action: pan-y; z-index: 1; }
+.dial-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dial-face { position: absolute; inset: 24% 17%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+.dial-read { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-height: 178px; animation: swap-in 340ms var(--ease-out); }
+.dial-what { font-size: clamp(1.75rem, 3.5vw, 3.25rem); font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+.dial-why { min-height: 2.9em; max-width: 34ch; font-size: 1rem; line-height: 1.45; color: var(--amber-ink-2); }
+.dial-stops { display: flex; }
+.dial-stop { width: 36px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.dial-stop span { width: 10px; height: 10px; border-radius: 5px; border: 2px solid var(--amber-ink); transition: width 260ms cubic-bezier(.34,1.56,.64,1), background-color 200ms var(--ease-out); }
+.dial-stop[data-past] span { background: var(--amber-ink); }
+.dial-stop:hover span { background: var(--amber-ink-2); }
+.dial-stop[aria-pressed="true"] span { width: 26px; background: var(--amber-ink); }
+.dial-stop[data-chain] span { border-color: var(--dial-chain); }
+.dial-stop[data-chain][aria-pressed="true"] span { background: var(--dial-chain); }
+@keyframes swap-in { from { opacity: 0; filter: blur(6px); translate: 0 6px; } }
+.swap-in { animation: swap-in 320ms var(--ease-out); }
+
+/* the record docks where the ring's gap closes */
+.hero-record { z-index: 3; place-self: start end; width: min(344px, 25vw); margin-top: 34px; padding: 22px; border-radius: var(--radius-card); background: oklch(17% 0.02 70); color: var(--color-ink); animation: hero-line 700ms var(--ease-out) 380ms both; }
+.hero-record .stamp { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 380ms var(--ease-out); }
+.hero-record .stamp > div { overflow: hidden; opacity: 0; transition: opacity 240ms var(--ease-out); }
+.hero-record[data-written] .stamp { grid-template-rows: 1fr; }
+.hero-record[data-written] .stamp > div { opacity: 1; }
+
+@media (max-width: 72rem) {
+  .hero { --type: clamp(2.6rem, 12.4vw, 6.5rem); }
+  .hero-stage { min-height: 0; padding-block: 28px 40px; row-gap: 28px; }
+  .hero-stage > * { grid-area: auto; }
+  .hero h1 { padding: 0; }
+  .hero h1 > span + span { align-self: flex-start; }
+  .hero-say { width: 100%; max-width: 520px; padding: 0; animation-delay: 160ms; }
+  .dial { width: min(122vw, 640px); margin-inline: -50vw; }
+  .dial-face { inset: 20% 21%; gap: 8px; }
+  .dial-what { font-size: clamp(1.75rem, 8vw, 3rem); }
+  .dial-read { min-height: 168px; }
+  .hero-record { width: 100%; max-width: 520px; place-self: auto; margin: 0; }
+}
+
+/* ---------- The board: a row fills with amber as you reach for it ---------- */
+
+.board { border-top: 1px solid var(--color-rule-2); }
+.board-row { position: relative; isolation: isolate; border-bottom: 1px solid var(--color-rule-2); transition: color 180ms var(--ease-out); }
+.board-row::before { content: ""; position: absolute; inset: 0 calc(var(--gutter) * -0.5); z-index: -1; border-radius: var(--radius-card); background: var(--color-accent); clip-path: inset(100% 0 0 0 round 10px); transition: clip-path 300ms var(--ease-out); }
+.board-row .go { opacity: 0; transform: translateX(-14px); transition: transform 300ms var(--ease-out), opacity 180ms var(--ease-out); }
+.board-row .name { transition: transform 300ms var(--ease-out); }
+.board-row:focus-visible::before { clip-path: inset(0 round 10px); }
+.board-row:focus-visible, .board-row:focus-visible :is(.ink, .dim) { color: oklch(20% 0.04 70) !important; }
+@media (hover: hover) {
+  .board-row:hover::before { clip-path: inset(0 round 10px); }
+  .board-row:hover, .board-row:hover :is(.ink, .dim) { color: oklch(20% 0.04 70) !important; }
+  .board-row:hover .name { transform: translateX(10px); }
+  .board-row:hover .go { opacity: 1; transform: none; }
+}
+
+/* ---------- Small parts of the same ring ---------- */
+
+.tick { stroke: var(--color-rule-2); transition: stroke 260ms var(--ease-out); }
+.tick[data-on] { stroke: var(--color-accent); }
+.tick[data-on="chain"] { stroke: var(--color-cool); }
+
+.switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; }
+.switch::before { content: ""; position: absolute; inset: 4px auto 4px 4px; width: calc(50% - 4px); border-radius: 4px; background: var(--color-accent); transition: transform 360ms cubic-bezier(.34,1.3,.64,1); }
+.switch[data-at="1"]::before { transform: translateX(100%); }
+.switch > button { position: relative; }
+
+.person .handle { transition: transform 300ms var(--ease-out), color 180ms var(--ease-out); }
+@media (hover: hover) { .person:hover .handle { transform: translateX(10px); color: var(--color-accent); } }
+
+.close-word { font-size: clamp(2.75rem, 9.1vw, 8.4rem); letter-spacing: -0.05em; line-height: 0.92; max-width: none; }
+
+/* Menus grow from the control that opened them. */
+.menu-in { transform-origin: top right; animation: menu-in 220ms var(--ease-out); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }

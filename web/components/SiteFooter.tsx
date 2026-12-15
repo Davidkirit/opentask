@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { config } from "@/lib/config";
+import { useOpenTask } from "@/lib/store";
+import { ModeSwitch } from "./ModeSwitch";
 import { startTour } from "./Tour";
 import { Mark } from "./ui";
 
 // The footer: a mast, the wordmark set large over the site's real links.
 export function SiteFooter() {
+  const { demo } = useOpenTask();
   return (
     <footer className="closing border-t border-rule bg-paper-3">
       <div className="wrap flex flex-col gap-10 py-16">
@@ -28,9 +31,9 @@ export function SiteFooter() {
             <a className="link inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-ink-2" href="https://x.com/templeofzephan" target="_blank" rel="noopener">X</a>
           </nav>
         </div>
-        <div className="flex flex-col gap-2 border-t border-rule pt-6 text-sm text-muted sm:flex-row sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-rule pt-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>Do the work. Prove your worth. Unlock opportunities.</p>
-          {config.source === "mock" && <p>Showing demo data. Connect a Gno.land node for live records.</p>}
+          <div className="flex items-center gap-4"><p>{demo ? "Showing demo data." : `Live on ${config.chainName}.`}</p><ModeSwitch /></div>
         </div>
       </div>
     </footer>

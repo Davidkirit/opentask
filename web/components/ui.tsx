@@ -1,60 +1,66 @@
+"use client";
+
 import Link from "next/link";
-import { config, proofURL } from "@/lib/config";
+import { proofURL } from "@/lib/config";
 import { shortAddr } from "@/lib/format";
+import { useOpenTask } from "@/lib/store";
 import type { TaskStatus } from "@/lib/types";
 
-const STATUS: Record<TaskStatus, { label: string; cls: string }> = {
-  open: { label: "Open", cls: "text-cool border-cool/40 bg-cool-soft" },
-  assigned: { label: "In progress", cls: "text-accent border-accent/40 bg-accent-soft" },
-  submitted: { label: "In review", cls: "text-ink-2 border-rule-2 bg-paper-3" },
-  revision: { label: "Revision requested", cls: "text-bad border-bad/40 bg-bad-soft" },
-  approved: { label: "Verified", cls: "text-ok border-ok/40 bg-ok-soft" },
+const STATUS: Record<TaskStatus, { label: string; cls: string; lit: number }> = {
+  open: { label: "Open", cls: "text-cool", lit: 0 },
+  assigned: { label: "In progress", cls: "text-accent", lit: 0.33 },
+  submitted: { label: "In review", cls: "text-ink", lit: 0.66 },
+  revision: { label: "Revision requested", cls: "text-bad", lit: 0.5 },
+  approved: { label: "Verified", cls: "text-ok", lit: 1 },
 };
 
+/** Status is always the ring: how far round it is, then the word. */
 export function StatusBadge({ status, overdue }: { status: TaskStatus; overdue?: boolean }) {
   const s = STATUS[status];
+  const c = 2 * Math.PI * 6;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${s.cls}`}>
-        {s.label}
-      </span>
-      {overdue && <span className="rounded-sm border border-bad/40 bg-bad-soft px-2 py-0.5 text-xs font-medium text-bad">Overdue</span>}
+    <span className={`status inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium ${s.cls}`}>
+      <svg viewBox="0 0 16 16" className="size-4 -rotate-90" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden>
+        <circle cx="8" cy="8" r="6" opacity="0.32" />
+        <circle cx="8" cy="8" r="6" strokeDasharray={c} strokeDashoffset={c * (1 - s.lit)} />
+      </svg>
+      {overdue ? `${s.label}, overdue` : s.label}
     </span>
   );
 }
 
-const STEPS: { key: TaskStatus; label: string }[] = [
-  { key: "open", label: "Open" },
-  { key: "assigned", label: "In progress" },
-  { key: "submitted", label: "In review" },
-  { key: "approved", label: "Verified" },
-];
-
-export function Stepper({ status }: { status: TaskStatus }) {
-  const reached = status === "revision" ? 2 : STEPS.findIndex((s) => s.key === status);
+/** The dial at any size: `lit` of its ticks are on, the last quarter being the chain's. */
+export function TickRing({ lit, n = 48, className = "size-20", children, label }: { lit: number; n?: number; className?: string; children?: React.ReactNode; label?: string }) {
   return (
-    <ol className="flex items-center gap-2 text-xs" aria-label="Progress">
-      {STEPS.map((s, i) => {
-        const done = i <= reached;
-        const isRevision = status === "revision" && i === 2;
-        return (
-          <li key={s.key} className="flex items-center gap-2">
-            <span
-              className={`flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 font-medium ${
-                isRevision ? "bg-bad-soft text-bad" : i === reached ? "bg-accent-soft text-accent" : done ? "bg-paper-3 text-ink-2" : "bg-paper-3 text-muted"
-              }`}
-              aria-current={i === reached ? "step" : undefined}
-            >
-              <span className="measured">{i + 1}</span>
-              {isRevision ? "Revision requested" : s.label}
-            </span>
-            {i < STEPS.length - 1 && <span className={`h-px w-4 sm:w-8 ${i < reached ? "bg-rule-2" : "bg-rule"}`} aria-hidden />}
-          </li>
-        );
-      })}
-    </ol>
+    <span className={`relative inline-grid shrink-0 place-items-center text-center ${className}`} role={label ? "img" : undefined} aria-label={label}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden>
+        {Array.from({ length: n }, (_, i) => (
+          <line
+            key={i} className="tick" x1="50" y1="2" x2="50" y2={n > 60 ? 10 : 14} strokeWidth={n > 60 ? 1.3 : 2.6} transform={`rotate(${105 + (i * 360) / n} 50 50)`}
+            data-on={i < lit * n ? (i >= n * 0.71 ? "chain" : "") : undefined} style={{ transitionDelay: `${(i % 12) * 18}ms` }}
+          />
+        ))}
+      </svg>
+      {children}
+    </span>
   );
 }
+
+/** A status as the big ring, for the page of the thing itself. */
+export function StatusRing({ status, className }: { status: TaskStatus; className?: string }) {
+  const lit = { open: 0.02, assigned: 0.25, submitted: 0.6, revision: 0.45, approved: 1 }[status];
+  return (
+    <TickRing lit={lit} n={96} className={className} label={`Status: ${STATUS[status].label}`}>
+      <span className="max-w-[7ch] text-xl font-medium lg:text-3xl leading-[1.05] tracking-[-0.03em]">{STATUS[status].label}</span>
+    </TickRing>
+  );
+}
+
+export const Arrow = () => (
+  <svg viewBox="0 0 20 20" className="arr size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 10h13M11 5l5 5-5 5" />
+  </svg>
+);
 
 const CATEGORY: Record<string, { label: string; cls: string }> = {
   development: { label: "Development", cls: "" },
@@ -140,10 +146,11 @@ export function Addr({ address, handle, className = "" }: { address: string; han
 }
 
 // Link to the realm's own gnoweb page for a record: the on-chain proof.
-export function Proof({ sub, label = "Verify on Gno.land" }: { sub: string; label?: string }) {
-  if (config.source === "mock") {
+export function Proof({ sub, label = "Verify on Gno.land", example = false }: { sub: string; label?: string; example?: boolean }) {
+  const { demo } = useOpenTask();
+  if (demo || example) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-muted" title="Demo data: connect a chain to verify records">
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted" title="Demo data: not on Gno.land">
         <ShieldIcon /> Demo record
       </span>
     );
@@ -169,35 +176,77 @@ export function Mark({ className = "size-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       <rect width="32" height="32" rx="6" fill="var(--color-brand)" />
-      <path d="M16 8.5a7.5 7.5 0 1 0 7.2 9.6" fill="none" stroke="var(--color-brand-ink)" strokeWidth="3" strokeLinecap="round" />
+      <path className="mark-ring" pathLength="1" d="M16 8.5a7.5 7.5 0 1 0 7.2 9.6" fill="none" stroke="var(--color-brand-ink)" strokeWidth="3" strokeLinecap="round" />
       <path d="M17 12h8M21 12v11" stroke="var(--color-brand-ink)" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
 
+/** A tick that draws itself when its parent turns `data-ok`. */
+export const Tick = () => (
+  <svg viewBox="0 0 20 20" className="drawn-tick size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M4.5 10.5 8.5 14.5 15.5 6" pathLength="1" />
+  </svg>
+);
+
 export function Skeleton({ className }: { className: string }) {
   return <div className={`skeleton ${className}`} aria-hidden />;
 }
 
-export function PageHead({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
+/** The amber band every page opens on: one very large title, then what you can do here. */
+export function PageHead({ title, sub, action, above, beside, long = false, children }: {
+  title: string; sub?: React.ReactNode; action?: React.ReactNode; above?: React.ReactNode; beside?: React.ReactNode; long?: boolean; children?: React.ReactNode;
+}) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-4xl sm:text-5xl">{title}</h1>
-        {sub && <p className="lead mt-3 text-ink-2">{sub}</p>}
+    <header className="band on-amber">
+      <div className="wrap">
+        {above && <div className="band-above">{above}</div>}
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+          <div className="min-w-0 flex-1">
+            <h1 className={long ? "band-title is-long" : "band-title"}>{title}</h1>
+            {(sub || action) && (
+              <div className="mt-7 flex flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
+                {sub && <div className="lead">{sub}</div>}
+                {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+              </div>
+            )}
+          </div>
+          {beside}
+        </div>
+        {children}
       </div>
-      {action}
+    </header>
+  );
+}
+
+/** Folder tabs: the chosen one is cut from the page below and stands up into the band. */
+export function FolderTabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: { v: T; label: string; n?: number }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="folders" role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button key={t.v || "all"} role="tab" aria-selected={value === t.v} className="folder" onClick={() => onChange(t.v)}>
+          {t.label}
+          {t.n !== undefined && <span className="measured text-sm opacity-70">{t.n}</span>}
+        </button>
+      ))}
     </div>
   );
 }
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center">
-      <p className="font-medium">{title}</p>
-      {children && <div className="text-sm text-muted">{children}</div>}
+    <div className="flex items-center gap-6 border-y border-rule-2 py-10">
+      <TickRing lit={0} className="size-16" />
+      <div>
+        <p className="text-title font-medium tracking-[-0.02em]">{title}</p>
+        {children && <div className="mt-1 text-muted">{children}</div>}
+      </div>
     </div>
   );
+}
+
+export function RowSkeletons({ n = 5 }: { n?: number }) {
+  return <div className="board">{Array.from({ length: n }, (_, i) => <div key={i} className="border-b border-rule-2 py-7"><Skeleton className="h-12" /></div>)}</div>;
 }
 
 export function Avatar({ address, size = "size-11" }: { address: string; size?: string }) {

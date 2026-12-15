@@ -6,22 +6,18 @@ import { useEffect, useState } from "react";
 import { WalletButton } from "@/components/Nav";
 import { Who } from "@/components/Who";
 import {
-  CategoryTag, EVIDENCE_KINDS, Empty, EvidenceList, ModeTag, Proof, ProjectLogo, ShieldIcon, SkillChip, Skeleton,
-  StatusBadge, Stepper, evidenceLabel,
+  EVIDENCE_KINDS, Empty, EvidenceList, PageHead, Proof, RowSkeletons, ShieldIcon, StatusRing, categoryLabel, evidenceLabel, Tick,
 } from "@/components/ui";
 import { backend, encodeEvidence } from "@/lib/backend";
-import { config } from "@/lib/config";
 import { fmtDate, nowUnix, relDays } from "@/lib/format";
 import { useOpenTask } from "@/lib/store";
 import type { Evidence, EvidenceKind, Project, Task } from "@/lib/types";
 
-const live = config.source === "chain";
-
 // List data is light on the chain; the detail (applications, submissions) comes from GetTask.
 function useDetail(id: number, base?: Task): Task | undefined {
-  const { version } = useOpenTask();
+  const { version, demo } = useOpenTask();
   const [detail, setDetail] = useState<{ key: string; task: Task } | null>(null);
-  const key = `${id}:${version}`;
+  const key = `${demo}:${id}:${version}`;
   useEffect(() => {
     let alive = true;
     backend()
@@ -39,104 +35,60 @@ function useDetail(id: number, base?: Task): Task | undefined {
 
 export function OpportunityPage() {
   const { id } = useParams<{ id: string }>();
-  const { data } = useOpenTask();
+  const { data, name } = useOpenTask();
   const task = useDetail(Number(id), data?.tasks[Number(id)]);
 
-  if (!data)
-    return (
-      <div className="wrap py-12">
-        <Skeleton className="mb-4 h-10 w-2/3" />
-        <Skeleton className="h-64" />
-      </div>
-    );
+  if (!data) return <><PageHead long title="Opportunity" /><div className="wrap page-body"><RowSkeletons n={3} /></div></>;
   if (!task)
     return (
-      <div className="wrap py-12">
-        <Empty title="Opportunity not found">
-          <Link href="/discover" className="link">Back to Discover</Link>
-        </Empty>
-      </div>
+      <><PageHead title="Not found" /><div className="wrap page-body"><Empty title="There is no opportunity here"><Link href="/discover" className="link">Back to Discover</Link></Empty></div></>
     );
 
   const project = data.projects[task.projectId];
   return (
-    <div className="wrap py-12">
-      <Link href="/discover" className="link text-sm text-muted">← Discover</Link>
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_22rem]">
-        <article className="flex min-w-0 flex-col gap-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href={`/projects/${project.id}`} className="flex items-center gap-2 text-sm text-muted hover:text-ink">
-              <ProjectLogo name={project.name} url={project.logoURL} size="size-7" />
-              {project.name}
-            </Link>
-            <span className="font-mono text-sm text-muted">#{task.id}</span>
-            <StatusBadge status={task.status} overdue={task.overdue} />
-          </div>
-          <h1 className="text-3xl font-medium leading-tight tracking-tight sm:text-4xl">{task.title}</h1>
-          <div data-tour="stepper" className="overflow-x-auto"><Stepper status={task.status} /></div>
-          {task.description && <p className="whitespace-pre-line text-lg leading-relaxed text-ink/85">{task.description}</p>}
-          <div className="flex flex-wrap gap-1.5">
-            {task.skills.map((s) => <SkillChip key={s} skill={s} />)}
-          </div>
-
+    <>
+      <PageHead
+        long
+        title={task.title}
+        above={<><Link href="/discover" className="underline underline-offset-4">Discover</Link><span aria-hidden>/</span><Link href={`/projects/${project.id}`} className="underline underline-offset-4">{project.name}</Link></>}
+        sub={task.description && <p className="whitespace-pre-line">{task.description}</p>}
+        beside={<span data-tour="stepper" className="inline-grid self-start lg:self-center"><StatusRing key={task.status} status={task.status} className="size-44 lg:size-64" /></span>}
+      >
+        <dl data-tour="facts" className="facts">
+          <div><dt>Reward</dt><dd>{task.reward || "None"}</dd></div>
+          <div><dt>{task.overdue ? "Overdue" : "Due"}</dt><dd>{task.deadline ? <>{relDays(task.deadline, nowUnix())}<small>{fmtDate(task.deadline)}</small></> : "No deadline"}</dd></div>
+          <div><dt>Who gets it</dt><dd>{task.contributor ? <Link href={`/u/${task.contributor}`} className="underline decoration-2 underline-offset-4">{name(task.contributor)}</Link> : task.mode === "claim" ? "First to claim" : "Project picks"}</dd></div>
+          <div><dt>Field</dt><dd>{categoryLabel(task.category)}<small>{task.skills.join(", ")}</small></dd></div>
+        </dl>
+      </PageHead>
+      <div className="wrap page-body grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_25rem]">
+        <article className="order-2 flex min-w-0 flex-col gap-14 lg:order-1">
           {task.requirements && (
-            <div data-tour="criteria"><Block title="Requirements and acceptance criteria"><p className="whitespace-pre-line text-ink/90">{task.requirements}</p></Block></div>
+            <div data-tour="criteria"><Block title="What counts as done"><p className="max-w-[60ch] whitespace-pre-line text-[length:var(--text-lead)] leading-snug text-ink-2">{task.requirements}</p></Block></div>
           )}
-          {task.instructions && (
-            <Block title="How to submit"><p className="whitespace-pre-line text-ink/90">{task.instructions}</p></Block>
-          )}
+          {task.instructions && <Block title="How to submit"><p className="max-w-[60ch] whitespace-pre-line text-[length:var(--text-lead)] leading-snug text-ink-2">{task.instructions}</p></Block>}
           {task.mode === "apply" && <Applications task={task} project={project} />}
           {task.submissions.length > 0 && <History task={task} />}
+          <p className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm text-muted">
+            <span>Published {fmtDate(task.createdAt)}</span>
+            {task.contribution >= 0 && <Link href={`/c/${task.contribution}`} className="link inline-flex items-center gap-1.5 text-ok"><ShieldIcon /> Verified record #{task.contribution}</Link>}
+            <Proof sub={`t/${task.id}`} label="See this on Gno.land" />
+          </p>
         </article>
-
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          <div data-tour="facts" className="card divide-y divide-line">
-            <Row k="Category"><CategoryTag category={task.category} /></Row>
-            <Row k="How to take it">
-              <span className="flex items-center gap-2"><ModeTag mode={task.mode} />{task.mode === "claim" ? "First come" : "Admins choose"}</span>
-            </Row>
-            <Row k="Reward"><span className="font-mono text-accent">{task.reward || "None"}</span></Row>
-            <Row k="Deadline">
-              {task.deadline ? (
-                <span className={task.overdue ? "text-st-rejected" : ""}>
-                  {fmtDate(task.deadline)} <span className="text-muted">({relDays(task.deadline, nowUnix())})</span>
-                </span>
-              ) : "None"}
-            </Row>
-            <Row k="Contributor"><Who address={task.contributor} /></Row>
-            <Row k="Published">{fmtDate(task.createdAt)}</Row>
-            {task.contribution >= 0 && (
-              <Row k="Verified record">
-                <Link href={`/c/${task.contribution}`} className="link inline-flex items-center gap-1.5 text-st-accepted"><ShieldIcon /> #{task.contribution}</Link>
-              </Row>
-            )}
-            <div className="px-4 py-3"><Proof sub={`t/${task.id}`} label="See this record on Gno.land" /></div>
-          </div>
-          <div data-tour="actions"><Actions task={task} project={project} /></div>
+        <aside className="order-1 lg:sticky lg:top-28 lg:order-2 lg:self-start">
+          <div data-tour="actions" key={task.status} className="swap-in"><Actions task={task} project={project} /></div>
         </aside>
       </div>
-    </div>
+    </>
   );
 }
 
-function Block({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-muted">{title}</h2>
-        {action}
-      </div>
+    <section>
+      <h2 className="section-title is-small">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Row({ k, children }: { k: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-      <span className="text-muted">{k}</span>
-      <span className="text-right">{children}</span>
-    </div>
   );
 }
 
@@ -145,13 +97,13 @@ function Applications({ task, project }: { task: Task; project: Project }) {
   const canAssign = !!account && project.admins.includes(account) && task.status === "open";
   const list = [...task.applications].reverse();
   return (
-    <Block title={`Applications (${task.applications.length})`}>
+    <Block title={task.applications.length === 1 ? "1 applicant" : `${task.applications.length} applicants`}>
       {list.length === 0 ? (
         <p className="text-sm text-muted">No applications yet.</p>
       ) : (
-        <ul className="card divide-y divide-line">
+        <ul className="board">
           {list.map((a) => (
-            <li key={a.applicant + a.createdAt} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+            <li key={a.applicant + a.createdAt} className="flex flex-col gap-3 border-b border-rule-2 py-6 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   <Who address={a.applicant} />
@@ -160,7 +112,7 @@ function Applications({ task, project }: { task: Task; project: Project }) {
                     <span className={`text-xs ${a.status === "assigned" ? "text-st-accepted" : "text-muted"}`}>{a.status === "assigned" ? "Assigned" : "Not selected"}</span>
                   )}
                 </p>
-                {a.note && <p className="mt-1.5 text-sm text-ink/85">{a.note}</p>}
+                {a.note && <p className="mt-2 max-w-[60ch] text-ink-2">{a.note}</p>}
               </div>
               {canAssign && a.status === "pending" && (
                 <button className="btn btn-primary h-9 shrink-0" disabled={tx.phase === "pending"} onClick={() => act("Assign contributor", "AssignTask", [String(task.id), a.applicant])}>
@@ -184,30 +136,22 @@ const DECISION: Record<string, { label: string; cls: string }> = {
 
 function History({ task }: { task: Task }) {
   return (
-    <Block title="Submission history">
-      <ol className="flex flex-col gap-3">
-        {[...task.submissions].reverse().map((s, i) => {
+    <Block title="What happened so far">
+      <ol className="board">
+        {[...task.submissions].reverse().map((s) => {
           const d = DECISION[s.decision];
           return (
-            <li key={s.createdAt} className="card flex flex-col gap-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-muted">#{task.submissions.length - i}</span>
-                  <Who address={s.contributor} />
-                  <span className="text-xs text-muted">{fmtDate(s.createdAt)}</span>
-                </span>
-                <span className={`text-xs font-medium ${d.cls}`}>{d.label}</span>
+            <li key={s.createdAt} className="grid gap-x-8 gap-y-4 border-b border-rule-2 py-7 md:grid-cols-[11rem_minmax(0,1fr)]">
+              <div>
+                <p className={`text-lg font-medium ${d.cls}`}>{d.label}</p>
+                <p className="measured mt-1 text-sm text-cool">{fmtDate(s.decision ? s.reviewedAt : s.createdAt)}</p>
               </div>
-              <EvidenceList evidence={s.evidence} />
-              {s.note && <p className="text-sm text-muted">{s.note}</p>}
-              {s.decision && (
-                <div className="border-t border-line pt-3 text-sm">
-                  {s.feedback && <p className="text-ink/90">&ldquo;{s.feedback}&rdquo;</p>}
-                  <p className="mt-1 text-xs text-muted">
-                    <Who address={s.reviewer} className="text-xs" />, {fmtDate(s.reviewedAt)}
-                  </p>
-                </div>
-              )}
+              <div className="flex min-w-0 flex-col gap-3">
+                {s.feedback && <p className="text-[length:var(--text-lead)] leading-snug">&ldquo;{s.feedback}&rdquo;</p>}
+                {s.decision && <p className="text-sm text-muted">Reviewed by <Who address={s.reviewer} /></p>}
+                <EvidenceList evidence={s.evidence} />
+                <p className="text-sm text-muted">{s.note ? <>{s.note} </> : null}Sent by <Who address={s.contributor} /> on {fmtDate(s.createdAt)}</p>
+              </div>
             </li>
           );
         })}
@@ -217,7 +161,7 @@ function History({ task }: { task: Task }) {
 }
 
 function Actions({ task, project }: { task: Task; project: Project }) {
-  const { account, act, tx, profile } = useOpenTask();
+  const { account, act, tx, profile, demo } = useOpenTask();
   const busy = tx.phase === "pending";
   const id = String(task.id);
 
@@ -225,7 +169,7 @@ function Actions({ task, project }: { task: Task; project: Project }) {
     return (
       <Panel title={task.status === "open" ? "Interested?" : "Are you involved?"}>
         <p className="text-sm text-muted">
-          {live ? "Connect your Adena wallet to take, submit or review." : "Pick a demo account to take, submit or review."}
+          {!demo ? "Connect your Adena wallet to take, submit or review." : "Pick a demo account to take, submit or review."}
         </p>
         <WalletButton full />
       </Panel>
@@ -238,7 +182,7 @@ function Actions({ task, project }: { task: Task; project: Project }) {
   if (isAdmin) {
     if (task.status === "submitted") {
       if (isContributor)
-        return <Panel title="Waiting for another admin"><p className="text-sm text-muted">You can&rsquo;t verify your own work. Another admin of {project.name} has to review it.</p></Panel>;
+        return <Panel title="Waiting for another admin"><p className="text-muted">You can&rsquo;t verify your own work. Another admin of {project.name} has to review it.</p></Panel>;
       return <ReviewForm id={id} busy={busy} />;
     }
     if (task.status === "assigned" || task.status === "revision")
@@ -263,7 +207,7 @@ function Actions({ task, project }: { task: Task; project: Project }) {
     }
     return (
       <Panel title="Take this opportunity">
-        <p className="text-sm text-muted">Claiming assigns it to you{live ? " on-chain" : ""}. You can hold up to 3 at once ({active} now).</p>
+        <p className="text-sm text-muted">Claiming assigns it to you{demo ? "" : " on-chain"}. You can hold up to 3 at once ({active} now).</p>
         <button className="btn btn-primary w-full" disabled={busy || active >= 3} onClick={() => act("Claim opportunity", "ClaimTask", [id])}>
           {active >= 3 ? "You hold 3 already" : "Claim it"}
         </button>
@@ -289,8 +233,8 @@ function Actions({ task, project }: { task: Task; project: Project }) {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="card flex flex-col gap-4 p-5">
-      <h2 className="text-lg font-medium">{title}</h2>
+    <div className="card panel flex flex-col gap-5">
+      <h2 className="text-[length:var(--text-title)]">{title}</h2>
       {children}
     </div>
   );
@@ -318,6 +262,7 @@ function SubmitForm({ id, busy, feedback }: { id: string; busy: boolean; feedbac
   const { act } = useOpenTask();
   const [rows, setRows] = useState<Evidence[]>([{ kind: "pr", url: "" }]);
   const [note, setNote] = useState("");
+  const [left, setLeft] = useState<Set<number>>(new Set());
   const filled = rows.filter((r) => r.url.trim());
   const valid = filled.length > 0 && filled.every((r) => validURL(r.url));
   const set = (i: number, patch: Partial<Evidence>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -335,19 +280,24 @@ function SubmitForm({ id, busy, feedback }: { id: string; busy: boolean; feedbac
           if (valid && (await act(feedback ? "Resubmit work" : "Submit work", "SubmitWork", [id, encodeEvidence(filled), note.trim()]))) {
             setRows([{ kind: "pr", url: "" }]);
             setNote("");
+            setLeft(new Set());
           }
         }}
       >
         <fieldset className="flex flex-col gap-2">
           <legend className="label">Evidence links</legend>
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-[7.5rem_1fr] gap-2">
+            <div key={i} className="grid grid-cols-[9.25rem_1fr] gap-2">
               <label className="sr-only" htmlFor={`kind-${i}`}>Kind of evidence {i + 1}</label>
               <select id={`kind-${i}`} className="field" value={r.kind} onChange={(e) => set(i, { kind: e.target.value as EvidenceKind })}>
                 {EVIDENCE_KINDS.map((k) => <option key={k} value={k}>{evidenceLabel(k)}</option>)}
               </select>
               <label className="sr-only" htmlFor={`url-${i}`}>Link {i + 1}</label>
-              <input id={`url-${i}`} className="field font-mono" placeholder="https://" value={r.url} onChange={(e) => set(i, { url: e.target.value })} />
+              <span className="field-wrap" data-ok={validURL(r.url) || undefined}>
+                <input id={`url-${i}`} className="field font-mono" placeholder="https://" aria-invalid={left.has(i) && !!r.url.trim() && !validURL(r.url)} aria-describedby={`url-err-${i}`} value={r.url} onBlur={() => setLeft((x) => new Set(x).add(i))} onChange={(e) => set(i, { url: e.target.value })} />
+                <Tick />
+              </span>
+              <p id={`url-err-${i}`} className="field-error col-span-2">{left.has(i) && r.url.trim() && !validURL(r.url) ? "Links start with https:// and have no spaces." : ""}</p>
             </div>
           ))}
           {rows.length < 5 && (
@@ -370,7 +320,7 @@ function SubmitForm({ id, busy, feedback }: { id: string; busy: boolean; feedbac
 }
 
 function ReviewForm({ id, busy }: { id: string; busy: boolean }) {
-  const { act } = useOpenTask();
+  const { act, demo } = useOpenTask();
   const [feedback, setFeedback] = useState("");
   const fb = feedback.trim();
   return (
@@ -387,7 +337,7 @@ function ReviewForm({ id, busy }: { id: string; busy: boolean }) {
         <button className="btn btn-danger" disabled={busy || !fb} onClick={() => act("Reject work", "Review", [id, "reject", fb])}>Reject</button>
       </div>
       <p className="text-xs text-muted">
-        Approving writes a contribution record{live ? " to Gno.land" : ""}. Rejecting reopens the opportunity for someone else.
+        Approving writes a contribution record{demo ? "" : " to Gno.land"}. Rejecting reopens the opportunity for someone else.
       </p>
     </Panel>
   );

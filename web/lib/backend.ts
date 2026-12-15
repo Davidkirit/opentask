@@ -3,6 +3,7 @@
 // Keep the demo rules in step with the realm and scripts/seed.sh.
 import { config } from "./config";
 import * as demo from "./mock";
+import { getMode, type Mode } from "./mode";
 import { applyCall, derive, type RealmFunc, type World } from "./rules";
 import type { Contribution, Profile, Project, Task } from "./types";
 
@@ -139,7 +140,7 @@ function loadDemo(): DemoState {
 
 export function resetDemo() {
   window.localStorage.removeItem(DEMO_KEY);
-  instance = undefined;
+  demoBackend = undefined;
 }
 
 function createDemo(): Backend {
@@ -167,9 +168,15 @@ function createDemo(): Backend {
   };
 }
 
-let instance: Backend | undefined;
-export function backend(): Backend {
-  return (instance ??= config.source === "chain" ? chainBackend : createDemo());
+let demoBackend: Backend | undefined;
+export function backend(mode: Mode = getMode()): Backend {
+  return mode === "live" ? chainBackend : (demoBackend ??= createDemo());
+}
+
+// The untouched demo story: what the homepage shows as an example while the network has no records yet.
+let story: Snapshot | undefined;
+export function exampleStory(): Snapshot {
+  return (story ??= demo.world());
 }
 
 // Realm panics come back wrapped in VM noise; keep the sentence a person can act on.

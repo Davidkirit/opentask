@@ -5,10 +5,14 @@
 /* Hallmark · reworded the landing heads for one idea a screen (58, 19): "The contribution and talent platform for open projects." to the client's tagline "Do the work. Prove your worth."; "Three problems OpenTask solves." folded into the index, the switcher and talent search; "How an OpenTask opportunity becomes a verified record." to "From task to record."; "OpenTask for contributors and for projects." to "Two dashboards."; "Open opportunities on OpenTask." to "Open opportunities."; "Why OpenTask records live on Gno.land." to "Why records live on Gno.land."; "Your next OpenTask contribution could be your proof." to "Build on proven work." (the GetProfile line it closes on) */
 /* Hallmark · dropped https://www.figma.com/file/gnopad-dark-theme, https://github.com/gnopad/gnopad/pull/88, https://github.com/realmkit/realmkit/pull/44 · demo evidence of the records the old panels showed; the hero now shows record #4 with its own evidence, and every record keeps its links on /c/<id> */
 /* Hallmark · dropped the counter-rolls figures and the hero entrance · Console keeps still (no reveal); the figures were demo counts, not claims */
+/* Later, on request: the landing hero moved from title-left/card-right to the mark's ring as a dial on an amber ground (home.css, RecordDial), and it enters once. */
 /* Hallmark · answered: amber is a person (contributor, reviewer, the one primary action), cool is the chain (ids, timestamps, records) */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
+@import "./home.css" layer(components);
+@import "./app.css" layer(components);
+@import "./nav.css" layer(components);
 
 /* The project's own token names, pointed at Console's roles so every route takes the system. */
 @theme inline {
@@ -60,7 +64,7 @@
   .panels > * { background: var(--color-paper-2); color: var(--color-ink); }
 
   .field {
-    @apply h-11 w-full rounded-md border border-muted/70 bg-paper-3 px-3 text-sm text-ink outline-none placeholder:text-muted focus:border-accent;
+    @apply h-12 w-full rounded-md border border-muted/70 bg-paper-3 px-3.5 text-base text-ink outline-none placeholder:text-muted focus:border-accent;
     transition: border-color var(--dur-short) var(--ease-out);
   }
   textarea.field { @apply h-auto py-2.5; }

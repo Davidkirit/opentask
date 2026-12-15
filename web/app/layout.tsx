@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col font-sans">
         <OpenTaskProvider>
-          <Suspense fallback={<header className="nav fixed inset-x-0 top-0 z-40 h-[72px] border-b border-rule bg-paper-2" />}>
+          <Suspense fallback={<header className="nav fixed inset-x-0 top-0 z-40"><div className="nav-bar h-[75px]" /></header>}>
             <Nav />
           </Suspense>
           <main id="main" className="flex-1 pt-[var(--nav-h,4rem)]">

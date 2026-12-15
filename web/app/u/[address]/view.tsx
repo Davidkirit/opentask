@@ -3,16 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { OpportunityCard } from "@/components/OpportunityCard";
-import { CategoryBreakdown, DeclaredSkills, ProfileStats, RecordCard, SkillBars } from "@/components/Profile";
-import { Avatar, Empty, Proof, ShieldIcon, Skeleton } from "@/components/ui";
-import { config } from "@/lib/config";
+import { OpportunityRow } from "@/components/OpportunityRow";
+import { ProfileStats, RecordRow, SkillMarks } from "@/components/Profile";
+import { Empty, PageHead, Proof, RowSkeletons } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { useOpenTask } from "@/lib/store";
 
 export function ProfilePage() {
   const { address } = useParams<{ address: string }>();
-  const { data, profile, account, name } = useOpenTask();
+  const { data, profile, account, name, demo } = useOpenTask();
   const [copied, setCopied] = useState(false);
   const p = profile(address);
   const mine = account === address;
@@ -26,84 +25,62 @@ export function ProfilePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (!data) return <div className="wrap py-12"><Skeleton className="h-64" /></div>;
+  if (!data) return <><PageHead title="Contributor" /><div className="wrap page-body"><RowSkeletons /></div></>;
 
   return (
-    <div className="wrap py-12">
-      <div className="flex flex-col gap-6 border-b border-line pb-10 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar address={address} size="size-16" />
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-medium tracking-tight sm:text-3xl">{p.handle ? `@${p.handle}` : name(address)}</h1>
-            {p.headline && <p className="mt-1 text-muted">{p.headline}</p>}
-            <p className="mt-1 truncate font-mono text-xs text-muted" title={address}>{address}</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          {mine && <Link href="/dashboard" className="btn btn-ghost">Edit profile</Link>}
-          <button className="btn btn-ghost" onClick={share}>{copied ? "Link copied" : "Share profile"}</button>
-        </div>
-      </div>
+    <>
+      <PageHead
+        title={p.handle || name(address)}
+        sub={<>{p.headline}<span className="measured mt-2 block break-all text-sm" title={address}>{address}</span></>}
+        action={
+          <>
+            {mine && <Link href="/dashboard" className="btn btn-line h-12 px-5">Edit profile</Link>}
+            <button className="btn btn-ink h-12 px-5" onClick={share}><span key={String(copied)} className="swap-in">{copied ? "Link copied" : "Share profile"}</span></button>
+          </>
+        }
+      >
+        <ProfileStats profile={p} />
+      </PageHead>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_22rem]">
-        <div className="flex min-w-0 flex-col gap-10">
-          <ProfileStats profile={p} />
-
+      <div className="wrap page-body grid gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-16">
           <section data-tour="verified">
-            <h2 className="mb-1 flex items-center gap-2 text-xl font-medium"><ShieldIcon className="size-4 text-st-accepted" /> Verified work</h2>
-            <p className="mb-4 text-sm text-muted">
-              Approved by a project admin{config.source === "chain" ? " and recorded on Gno.land" : ""}. Nobody can verify their own work.
-            </p>
+            <h2 className="section-title">Verified work</h2>
             {records.length === 0 ? (
               <Empty title="No verified contributions yet">
                 {mine ? <Link href="/discover" className="link">Find a first opportunity</Link> : "Approved work will appear here."}
               </Empty>
             ) : (
-              <div className="flex flex-col gap-4">
-                {records.map((c) => <RecordCard key={c.id} c={c} project={data.projects[c.projectId]} />)}
-              </div>
+              <div className="board">{records.map((c) => <RecordRow key={c.id} c={c} project={data.projects[c.projectId]} />)}</div>
             )}
+            <p className="mt-4 text-sm text-muted">Approved by a project admin{demo ? "" : " and recorded on Gno.land"}. Nobody can verify their own work.</p>
           </section>
-
           {active.length > 0 && (
             <section>
-              <h2 className="mb-4 text-xl font-medium">In progress</h2>
-              <div className="grid gap-4 md:grid-cols-2">
-                {active.map((t) => <OpportunityCard key={t.id} task={t} project={data.projects[t.projectId]} />)}
-              </div>
+              <h2 className="section-title">Working on now</h2>
+              <div className="board">{active.map((t) => <OpportunityRow key={t.id} task={t} project={data.projects[t.projectId]} />)}</div>
             </section>
           )}
         </div>
 
-        <aside className="flex flex-col gap-4">
-          <div className="card flex flex-col gap-4 p-5">
-            <h2 className="text-sm font-medium">Proven skills</h2>
-            <SkillBars skills={p.provenSkills} />
-            <CategoryBreakdown categories={p.categories} />
-          </div>
-          <div className="card flex flex-col gap-4 p-5">
-            <div>
-              <h2 className="text-sm font-medium">Says about themselves</h2>
-              <p className="mt-1 text-xs text-muted">Self-declared, not verified</p>
-            </div>
-            <DeclaredSkills profile={p} />
-            {!p.skills.length && !p.interests.length && <p className="text-sm text-muted">Nothing added yet.</p>}
-          </div>
-          <div className="card divide-y divide-line text-sm">
-            <div className="flex justify-between gap-4 px-4 py-3"><span className="text-muted">Submissions</span><span className="font-mono">{p.submissions}</span></div>
-            <div className="flex justify-between gap-4 px-4 py-3"><span className="text-muted">Revisions requested</span><span className="font-mono">{p.revisions}</span></div>
-            <div className="flex justify-between gap-4 px-4 py-3"><span className="text-muted">Rejected</span><span className="font-mono">{p.rejections}</span></div>
-            {p.joinedAt > 0 && <div className="flex justify-between gap-4 px-4 py-3"><span className="text-muted">Joined</span>{fmtDate(p.joinedAt)}</div>}
-            {admins.length > 0 && (
-              <div className="flex justify-between gap-4 px-4 py-3">
-                <span className="text-muted">Admin of</span>
-                <span className="flex flex-col items-end gap-1">{admins.map((x) => <Link key={x.id} href={`/projects/${x.id}`} className="link">{x.name}</Link>)}</span>
-              </div>
-            )}
-            <div className="px-4 py-3"><Proof sub={`u/${address}`} label="See this profile on Gno.land" /></div>
-          </div>
+        <aside className="flex flex-col gap-12">
+          <section>
+            <h2 className="mb-4 text-[length:var(--text-title)]">Proven skills</h2>
+            <SkillMarks skills={p.provenSkills} />
+          </section>
+          <section>
+            <h2 className="mb-2 text-[length:var(--text-title)]">In their own words</h2>
+            <p className="text-ink-2">{p.skills.length ? p.skills.join(", ") : "Nothing added yet."}</p>
+            {p.interests.length > 0 && <p className="mt-2 text-muted">Interested in {p.interests.join(", ")}.</p>}
+            <p className="mt-2 text-sm text-muted">Self-declared, not verified.</p>
+          </section>
+          <section className="text-muted">
+            <p>{p.submissions} submission{p.submissions === 1 ? "" : "s"}, {p.revisions} sent back for changes, {p.rejections} rejected.{p.joinedAt > 0 && ` Joined ${fmtDate(p.joinedAt)}.`}</p>
+            {admins.length > 0 && <p className="mt-2">Admin of {admins.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/projects/${x.id}`} className="link text-ink-2">{x.name}</Link></span>)}.</p>}
+            <div className="mt-4"><Proof sub={`u/${address}`} label="See this profile on Gno.land" /></div>
+          </section>
         </aside>
       </div>
-    </div>
+    </>
   );
 }

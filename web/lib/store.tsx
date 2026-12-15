@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { adena, backend, emptyProfile, explain, type RealmFunc, type Snapshot, type TxResult } from "./backend";
 import { config } from "./config";
 import { shortAddr } from "./format";
+import { getMode, onMode, serverMode, type Mode } from "./mode";
 import { ADDR } from "./mock";
 import type { Profile } from "./types";
 
@@ -24,6 +25,7 @@ export const DEMO_WALLETS = [
 ];
 
 interface Store {
+  demo: boolean; // sample data in the browser, rather than the live network
   data: Snapshot | null;
   error: string | null;
   account: string | null;
@@ -42,43 +44,52 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 
 export function OpenTaskProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Snapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [account, setAccount] = useState<string | null>(null);
+  const mode = useSyncExternalStore(onMode, getMode, serverMode);
+  const demo = mode === "demo";
+  // Each result remembers the mode it came from, so switching never shows one network's data as the other's.
+  const [loaded, setLoaded] = useState<{ mode: Mode; data: Snapshot } | null>(null);
+  const [failed, setFailed] = useState<{ mode: Mode; message: string } | null>(null);
+  const [signedIn, setSignedIn] = useState<{ mode: Mode; address: string } | null>(null);
+  const data = loaded?.mode === mode ? loaded.data : null;
+  const error = failed?.mode === mode ? failed.message : null;
+  const account = signedIn?.mode === mode ? signedIn.address : null;
   const [connecting, setConnecting] = useState(false);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
   const [version, setVersion] = useState(0);
 
   const reload = useCallback(async () => {
     try {
-      setData(await backend().load());
+      const data = await backend(mode).load();
+      setLoaded({ mode, data });
       setVersion((v) => v + 1);
-      setError(null);
+      setFailed(null);
     } catch (e) {
-      setError(explain(e));
+      setFailed({ mode, message: explain(e) });
     }
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     let live = true;
-    backend()
+    backend(mode)
       .load()
-      .then((d) => {
+      .then((data) => {
         if (!live) return;
-        setData(d);
+        setLoaded({ mode, data });
+        setVersion((v) => v + 1);
+        setFailed(null);
         const saved = window.localStorage.getItem("opentask:account");
-        if (saved && config.source === "mock") setAccount(saved);
+        if (saved && mode === "demo") setSignedIn({ mode, address: saved });
       })
-      .catch((e) => live && setError(explain(e)));
+      .catch((e) => live && setFailed({ mode, message: explain(e) }));
     return () => {
       live = false;
     };
-  }, []);
+  }, [mode]);
 
   const connect = useCallback(async (demoAddress?: string) => {
-    if (config.source === "mock") {
+    if (mode === "demo") {
       const a = demoAddress ?? DEMO_WALLETS[0].address;
-      setAccount(a);
+      setSignedIn({ mode, address: a });
       window.localStorage.setItem("opentask:account", a);
       return;
     }
@@ -103,25 +114,25 @@ export function OpenTaskProvider({ children }: { children: ReactNode }) {
       // Never hold an account that would sign for another network.
       if (acct.data.chainId !== config.chainId)
         throw new Error(`Switch Adena to the ${config.chainName} network (${config.chainId}) and connect again.`);
-      setAccount(acct.data.address);
+      setSignedIn({ mode, address: acct.data.address });
     } catch (e) {
       setTx({ phase: "error", label: "Connect wallet", message: explain(e) });
     } finally {
       setConnecting(false);
     }
-  }, []);
+  }, [mode]);
 
   const disconnect = useCallback(() => {
-    setAccount(null);
-    window.localStorage.removeItem("opentask:account");
-  }, []);
+    setSignedIn(null);
+    if (mode === "demo") window.localStorage.removeItem("opentask:account");
+  }, [mode]);
 
   const act = useCallback(
     async (label: string, fn: RealmFunc, args: string[]) => {
       if (!account) return false;
       setTx({ phase: "pending", label });
       try {
-        const result = await backend().call(account, fn, args);
+        const result = await backend(mode).call(account, fn, args);
         setTx({ phase: "done", label, result });
         await reload();
         return true;
@@ -130,18 +141,18 @@ export function OpenTaskProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [account, reload],
+    [account, mode, reload],
   );
 
   const value = useMemo<Store>(
     () => ({
-      data, error, account, connecting, tx, connect, disconnect, act, reload,
+      demo, data, error, account, connecting, tx, connect, disconnect, act, reload,
       clearTx: () => setTx({ phase: "idle" }),
       profile: (addr) => data?.profiles[addr] ?? emptyProfile(addr),
       name: (addr) => data?.profiles[addr]?.handle || shortAddr(addr),
       version,
     }),
-    [data, error, account, connecting, tx, connect, disconnect, act, reload, version],
+    [demo, data, error, account, connecting, tx, connect, disconnect, act, reload, version],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -155,5 +166,5 @@ export function useOpenTask(): Store {
   // While a component hydrates it must render what the server rendered: no data, no account.
   // A Suspense boundary can hydrate after the data has loaded, so this is read per component.
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  return hydrated ? s : { ...s, data: null, account: null };
+  return hydrated ? s : { ...s, demo: serverMode() === "demo", data: null, error: null, account: null };
 }

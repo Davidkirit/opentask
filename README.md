@@ -98,12 +98,14 @@ npm install
 npm run dev                  # http://localhost:3000
 ```
 
-- **Demo mode** (`NEXT_PUBLIC_DATA_SOURCE=mock`, the default) runs on built-in demo data. Pick a demo account from the wallet menu to set up a profile, claim, apply, submit, review and assign. Demo actions are saved in the browser; "Reset demo data" in the wallet menu starts over.
-- **Chain mode** (`NEXT_PUBLIC_DATA_SOURCE=chain`) reads the realm with `vm/qeval_json` and signs transactions with the [Adena](https://adena.app) wallet. With `scripts/dev.sh` and `scripts/seed.sh` running: `NEXT_PUBLIC_DATA_SOURCE=chain npm run dev`.
+- **Demo** runs on built-in sample data. Pick a demo account from the wallet menu to set up a profile, claim, apply, submit, review and assign. Demo actions are saved in the browser; "Reset demo data" in the wallet menu starts over.
+- **Live** reads the realm with `vm/qeval_json` and signs transactions with the [Adena](https://adena.app) wallet. It turns on when `NEXT_PUBLIC_REALM_PATH` is set, and is then the default, with a Live / Demo switch in the header. A link ending in `?mode=demo` or `?mode=live` opens that mode. With `scripts/dev.sh` and `scripts/seed.sh` running: `NEXT_PUBLIC_REALM_PATH=gno.land/r/davidkirit/opentask npm run dev`.
 
 ### Deploying to testnet
 
-The current public testnet is Onyx (`onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443`, faucet at faucet.gno.land). Username namespaces aren't supported yet, so the realm deploys under the deployer's address, `gno.land/r/<g1address>/opentask`; set `module` in `gnomod.toml` and `NEXT_PUBLIC_REALM_PATH` to match. The realm reads its own path at deploy time, so its page links stay correct.
+The current public testnet is Onyx (`onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443`, faucet at faucet.gno.land). Username namespaces aren't supported yet, so the realm deploys under the deployer's address, `gno.land/r/<g1address>/opentask`.
+
+`node scripts/deploy.mjs` opens a local page that deploys the realm with your Adena wallet (no Gno toolchain needed), sets the right `module` path in the deployed copy, and writes `NEXT_PUBLIC_REALM_PATH` to `web/.env.local`. Set the same value on the website's host and redeploy. The realm reads its own path at deploy time, so its page links stay correct.
 
 ## Status
 

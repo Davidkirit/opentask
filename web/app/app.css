@@ -1,0 +1,80 @@
+/* The app's own pages: an amber band with one very large title, then a dark page of full-width rows. */
+
+.band { padding-top: clamp(36px, 5vw, 72px); padding-bottom: clamp(32px, 4vw, 56px); overflow: clip; }
+.band:has(.folders) { padding-bottom: 0; }
+.band-above { display: flex; gap: 10px; margin-bottom: 20px; }
+.band-title { max-width: none; font-size: clamp(3.25rem, 11vw, 10.5rem); line-height: 0.9; letter-spacing: -0.055em; margin-left: -0.04em; padding-bottom: 0.06em; animation: hero-line 700ms var(--ease-out) both; }
+.band-title.is-long { font-size: clamp(2.5rem, 6.2vw, 5.75rem); line-height: 0.96; max-width: 16ch; }
+.band .lead { color: var(--amber-ink); }
+.on-amber .tick { stroke: oklch(20% 0.04 70 / 0.3); }
+.on-amber .tick[data-on] { stroke: var(--amber-ink); }
+.on-amber .tick[data-on="chain"] { stroke: var(--dial-chain); }
+
+.page-body { padding-block: clamp(40px, 5vw, 72px) var(--section-gap-s); }
+.page-body.is-foldered { padding-top: 40px; }
+.section-title { margin-bottom: 20px; font-size: clamp(1.75rem, 3vw, 2.75rem); letter-spacing: -0.04em; }
+.section-title.is-small { margin-bottom: 14px; font-size: clamp(1.5rem, 2vw, 2rem); }
+
+/* Folder tabs: the chosen tab is the page itself, standing up into the amber. */
+.folders { display: flex; margin: clamp(28px, 4vw, 52px) -14px 0; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
+.folder { position: relative; display: inline-flex; align-items: baseline; gap: 8px; flex: none; min-height: 56px; padding: 15px 22px; border-radius: 14px 14px 0 0; font-size: 1.125rem; font-weight: 500; letter-spacing: -0.015em; cursor: pointer; transition: background-color 240ms var(--ease-out), color 180ms var(--ease-out); }
+.folder::before, .folder::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 14px; opacity: 0; transition: opacity 240ms var(--ease-out); }
+.folder::before { right: 100%; background: radial-gradient(circle at 0 0, transparent 13.5px, var(--color-paper) 14px); }
+.folder::after { left: 100%; background: radial-gradient(circle at 100% 0, transparent 13.5px, var(--color-paper) 14px); }
+.folder:hover { background: oklch(20% 0.04 70 / 0.1); }
+.folder[aria-selected="true"] { background: var(--color-paper); color: var(--color-ink); }
+.folder[aria-selected="true"]::before, .folder[aria-selected="true"]::after { opacity: 1; }
+.folder:focus-visible { outline-offset: -5px; }
+.folder[aria-selected="true"]:focus-visible { outline-color: var(--color-accent); }
+
+/* Figures and facts sit on the surface, split by rules, never boxed. */
+.figures, .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.band .figures, .band .facts { margin-top: clamp(32px, 4vw, 56px); padding-top: 20px; border-top: 2px solid var(--amber-ink); }
+.figures > div { display: flex; flex-direction: column; }
+.figures dd { margin: 0; font-size: clamp(2.5rem, 5vw, 4.5rem); font-weight: 500; line-height: 1; letter-spacing: -0.05em; }
+.facts dt { font-size: 0.875rem; }
+.facts dd { margin: 4px 0 0; font-size: clamp(1.25rem, 2.1vw, 1.875rem); font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; }
+.facts small { display: block; margin-top: 5px; font-size: 0.875rem; font-weight: 400; letter-spacing: 0; }
+@media (min-width: 48rem) { .figures, .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.board-row .status { transition: color 180ms var(--ease-out); }
+.board-row:focus-visible .status { color: oklch(20% 0.04 70) !important; }
+.board-row:focus-visible .tick[data-on] { stroke: oklch(20% 0.04 70); }
+@media (hover: hover) {
+  .board-row:hover .status { color: oklch(20% 0.04 70) !important; }
+  .board-row:hover .tick { stroke: oklch(20% 0.04 70 / 0.3); }
+  .board-row:hover .tick[data-on] { stroke: oklch(20% 0.04 70); }
+}
+
+.callout { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: clamp(24px, 3vw, 36px); border-radius: var(--radius-card); }
+.callout h2 { font-size: clamp(2rem, 4vw, 3.5rem); letter-spacing: -0.05em; line-height: 0.95; }
+.callout p { font-size: 1.125rem; }
+.callout .btn { margin-top: 12px; }
+.callout:hover .arr { transform: translateX(4px); }
+
+/* Forms */
+.panel { padding: 28px; background: var(--color-paper-2); border-color: transparent; }
+.label { color: var(--color-ink-2); }
+select.field { appearance: none; padding-right: 38px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b4b8be' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 20px; }
+.field-wrap { position: relative; display: block; }
+.field-wrap .drawn-tick { position: absolute; right: 12px; top: 14px; color: var(--color-ok); pointer-events: none; }
+.field-wrap[data-ok] .field { padding-right: 40px; }
+.field[aria-invalid="true"] { border-color: var(--color-bad); animation: shake 300ms var(--ease-in-out); }
+.field-error { color: var(--color-bad); font-size: 0.875rem; }
+.field-error:empty { display: none; }
+.drawn-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 320ms var(--ease-out); }
+[data-ok] > .drawn-tick path { stroke-dashoffset: 0; }
+.check { appearance: none; width: 22px; height: 22px; flex: none; border: 2px solid var(--color-muted); border-radius: 5px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23221400' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 10.5 8.5 14.5 15.5 6'/%3E%3C/svg%3E") center / 0 no-repeat; transition: background-size 240ms cubic-bezier(.34,1.56,.64,1), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+.check:checked { background-color: var(--color-accent); border-color: var(--color-accent); background-size: 18px; }
+@keyframes shake { 20%, 60% { translate: -5px; } 40%, 80% { translate: 5px; } }
+
+/* Transaction toast: one object that changes state, rather than three messages */
+.toast { background: var(--color-ink); color: oklch(18% 0.02 250); transition: background-color 260ms var(--ease-out); animation: toast-in 340ms cubic-bezier(.34,1.4,.64,1); }
+.toast[data-phase="done"] { background: var(--color-accent); }
+.toast[data-phase="error"] { background: var(--color-bad); animation: shake 300ms var(--ease-in-out); }
+.toast-mark { display: grid; place-items: center; width: 24px; height: 24px; flex: none; font-weight: 500; }
+.toast-mark .drawn-tick path { animation: draw 420ms var(--ease-out) 80ms both; }
+.toast-wait { width: 20px; height: 20px; border-radius: 50%; border: 3px solid oklch(18% 0.02 250 / 0.25); border-top-color: currentColor; animation: spin 800ms linear infinite; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(20px) scale(0.96); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes spin { to { rotate: 1turn; } }

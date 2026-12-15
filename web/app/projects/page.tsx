@@ -1,44 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { Empty, PageHead, ProjectLogo, Skeleton } from "@/components/ui";
+import { Arrow, Empty, PageHead, RowSkeletons, TickRing } from "@/components/ui";
 import { useOpenTask } from "@/lib/store";
 
 export default function ProjectsPage() {
   const { data } = useOpenTask();
   return (
-    <div className="wrap py-12">
+    <>
       <PageHead
         title="Projects"
         sub="Each project is owned by an address, and only its admins can publish opportunities and verify work."
-        action={<Link href="/dashboard?tab=projects" className="btn btn-ghost">Register a project</Link>}
+        action={<Link href="/dashboard?tab=projects" className="btn btn-line h-12 px-5">Register a project <Arrow /></Link>}
       />
-      {!data && <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-48" />)}</div>}
-      {data && data.projects.length === 0 && (
-        <Empty title="No projects yet"><Link href="/dashboard?tab=projects" className="link">Register the first one</Link></Empty>
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
-        {data?.projects.map((p) => {
-          const open = data.tasks.filter((t) => t.projectId === p.id && t.status === "open").length;
-          const verified = data.contributions.filter((c) => c.projectId === p.id);
-          const people = new Set(verified.map((c) => c.contributor)).size;
-          return (
-            <Link key={p.id} href={`/projects/${p.id}`} className="card-link flex flex-col gap-4 p-6">
-              <div className="flex items-center gap-3">
-                <ProjectLogo name={p.name} url={p.logoURL} />
-                <h2 className="text-xl font-medium">{p.name}</h2>
-              </div>
-              <p className="text-sm text-muted">{p.description}</p>
-              <div className="mt-auto flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-4 font-mono text-sm">
-                <span><span className="text-st-open">{open}</span> <span className="text-muted">open</span></span>
-                <span><span className="text-st-accepted">{verified.length}</span> <span className="text-muted">verified</span></span>
-                <span>{people} <span className="text-muted">contributor{people === 1 ? "" : "s"}</span></span>
-                <span>{p.admins.length} <span className="text-muted">admin{p.admins.length === 1 ? "" : "s"}</span></span>
-              </div>
-            </Link>
-          );
-        })}
+      <div className="wrap page-body">
+        {!data && <RowSkeletons n={4} />}
+        {data && data.projects.length === 0 && (
+          <Empty title="No projects yet"><Link href="/dashboard?tab=projects" className="link">Register the first one</Link></Empty>
+        )}
+        {data && data.projects.length > 0 && (
+          <div className="board">
+            {data.projects.map((p) => {
+              const tasks = data.tasks.filter((t) => t.projectId === p.id);
+              const open = tasks.filter((t) => t.status === "open").length;
+              const done = tasks.filter((t) => t.status === "approved").length;
+              return (
+                <Link key={p.id} href={`/projects/${p.id}`} className="board-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-3 py-7 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)_88px_28px]">
+                  <span className="name ink block truncate pb-1 text-[length:var(--text-display)] font-medium leading-none tracking-[-0.05em] text-ink">{p.name}</span>
+                  <span className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto">
+                    <span className="ink block text-lg text-ink">{p.description}</span>
+                    <span className="dim mt-1 block text-sm text-muted">{open} open now, {done} of {tasks.length} verified</span>
+                  </span>
+                  <TickRing lit={tasks.length ? done / tasks.length : 0} className="size-[72px] lg:size-[88px]"><span className="ink measured text-lg">{done}/{tasks.length}</span></TickRing>
+                  <span className="go hidden lg:block"><Arrow /></span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }

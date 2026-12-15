@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { config } from "@/lib/config";
 import { useOpenTask } from "@/lib/store";
+import { Tick } from "./ui";
 
 export function TxToast() {
-  const { tx, clearTx } = useOpenTask();
+  const { tx, clearTx, demo } = useOpenTask();
   useEffect(() => {
     if (tx.phase !== "done") return;
     const t = setTimeout(clearTx, 6000);
@@ -13,28 +13,23 @@ export function TxToast() {
   }, [tx, clearTx]);
   if (tx.phase === "idle") return null;
 
-  const tone =
-    tx.phase === "pending" ? "border-st-claimed/50" : tx.phase === "done" ? "border-st-accepted/50" : "border-st-rejected/50";
   return (
-    <div role="status" aria-live="polite" className={`card fixed bottom-5 right-5 left-5 z-50 flex items-start gap-3 border-l-4 p-4 shadow-2xl shadow-black/60 sm:left-auto sm:w-96 ${tone}`}>
-      <div className="flex-1 text-sm">
+    <div role="status" aria-live="polite" className="toast fixed bottom-5 left-5 right-5 z-50 flex items-start gap-4 rounded-lg p-5 sm:right-auto sm:w-[26rem]" data-phase={tx.phase}>
+      <span className="toast-mark" data-ok={tx.phase === "done" || undefined} aria-hidden>
+        {tx.phase === "pending" && <span className="toast-wait" />}
+        {tx.phase === "done" && <Tick />}
+        {tx.phase === "error" && "!"}
+      </span>
+      <div key={tx.phase} className="swap-in min-w-0 flex-1">
         <p className="font-medium">
-          {tx.phase === "pending" && (config.source === "mock" ? `${tx.label}…` : `${tx.label}: confirm in Adena…`)}
-          {tx.phase === "done" && `${tx.label}: recorded on ${config.source === "mock" ? "the demo chain" : "Gno.land"}`}
+          {tx.phase === "pending" && (demo ? `${tx.label}…` : `${tx.label}: confirm in Adena…`)}
+          {tx.phase === "done" && `${tx.label}: recorded on ${demo ? "the demo chain" : "Gno.land"}`}
           {tx.phase === "error" && `${tx.label} failed`}
         </p>
-        {tx.phase === "done" && (
-          <p className="mt-1 font-mono text-xs text-muted">
-            block {tx.result.height} · {tx.result.hash.slice(0, 16)}
-          </p>
-        )}
-        {tx.phase === "error" && <p className="mt-1 text-muted">{tx.message}</p>}
+        {tx.phase === "done" && <p className="measured mt-1 truncate text-sm">block {tx.result.height}, {tx.result.hash.slice(0, 16)}</p>}
+        {tx.phase === "error" && <p className="mt-1">{tx.message}</p>}
       </div>
-      {tx.phase !== "pending" && (
-        <button className="text-muted hover:text-ink" onClick={clearTx} aria-label="Dismiss">
-          ✕
-        </button>
-      )}
+      {tx.phase !== "pending" && <button className="-m-2 size-11 shrink-0" onClick={clearTx} aria-label="Dismiss">✕</button>}
     </div>
   );
 }

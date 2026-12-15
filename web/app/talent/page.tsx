@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { approvalRate } from "@/components/Profile";
-import { Avatar, CategoryTag, Empty, PageHead, SkillChip, Skeleton, categoryLabel } from "@/components/ui";
+import { PersonRow } from "@/components/Profile";
+import { Empty, PageHead, RowSkeletons, categoryLabel } from "@/components/ui";
 import { useOpenTask } from "@/lib/store";
 
 // Talent discovery: contributors ranked by what has been verified, not what they claim.
 export default function TalentPage() {
-  const { data, name } = useOpenTask();
+  const { data } = useOpenTask();
   const [skill, setSkill] = useState("");
   const [category, setCategory] = useState("");
   const [project, setProject] = useState("");
@@ -26,9 +25,10 @@ export default function TalentPage() {
     .sort((a, b) => (skill ? (b.provenSkills[skill] ?? 0) - (a.provenSkills[skill] ?? 0) : 0) || b.contributions.length - a.contributions.length);
 
   return (
-    <div className="wrap py-12">
-      <PageHead title="Find contributors" sub="Filter by what people have proven: skills, categories and the projects that verified their work." />
-      <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+    <>
+      <PageHead title="Talent" sub="Find contributors by what they have proven: skills, categories and the projects that verified their work." />
+      <div className="wrap page-body">
+      <div className="mb-10 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
         <label className="sr-only" htmlFor="skill">Proven skill</label>
         <select id="skill" className="field" value={skill} onChange={(e) => setSkill(e.target.value)}>
           <option value="">Any proven skill</option>
@@ -44,45 +44,16 @@ export default function TalentPage() {
           <option value="">Verified by any project</option>
           {data?.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <label className="flex h-11 items-center gap-2 px-1 text-sm text-muted">
-          <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />
+        <label className="flex h-11 items-center cursor-pointer gap-2.5 px-1 text-ink-2">
+          <input type="checkbox" className="check" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />
           With verified work
         </label>
       </div>
 
-      {!data && <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}</div>}
+      {!data && <RowSkeletons n={3} />}
       {data && shown.length === 0 && <Empty title="Nobody matches these filters">Try a different skill or category.</Empty>}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {shown.map((p) => {
-          const rate = approvalRate(p);
-          const top = Object.entries(p.provenSkills).sort((a, b) => b[1] - a[1]).slice(0, 4);
-          return (
-            <Link key={p.address} href={`/u/${p.address}`} className="card-link flex flex-col gap-4 p-5">
-              <div className="flex items-center gap-3">
-                <Avatar address={p.address} />
-                <div className="min-w-0">
-                  <p className="font-medium">{name(p.address)}</p>
-                  <p className="truncate text-sm text-muted">{p.headline || "No headline yet"}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {Object.entries(p.categories).map(([c, n]) => (
-                  <span key={c} className="flex items-center gap-1.5"><CategoryTag category={c} /><span className="font-mono text-xs text-muted">×{n}</span></span>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {top.map(([s, n]) => <SkillChip key={s} skill={s} count={n} />)}
-                {top.length === 0 && <span className="text-sm text-muted">No proven skills yet</span>}
-              </div>
-              <div className="mt-auto flex flex-wrap gap-x-5 gap-y-1 whitespace-nowrap border-t border-line pt-3 font-mono text-sm">
-                <span>{p.contributions.length} <span className="text-muted">verified</span></span>
-                <span>{p.projects.length} <span className="text-muted">projects</span></span>
-                <span>{rate === null ? "—" : `${rate}%`} <span className="text-muted">approved</span></span>
-              </div>
-            </Link>
-          );
-        })}
+      {data && shown.length > 0 && <ul key={`${skill}${category}${project}`} className="board swap-in">{shown.map((p) => <PersonRow key={p.address} p={p} projects={data.projects} />)}</ul>}
       </div>
-    </div>
+    </>
   );
 }

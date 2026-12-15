@@ -20,9 +20,9 @@ function tourFor(path: string): PageTour {
   if (path === "/")
     return {
       steps: [
-        { sel: "main h1", title: "What OpenTask is", body: "Projects post real work. When an admin approves yours, it becomes a record on Gno.land that nobody can fake." },
-        { sel: '[data-tour="record"]', title: "A record, start to finish", body: "Every claim, submission, rejection and approval is kept, with the feedback and the evidence links." },
-        { sel: 'main a.btn-primary[href="/discover"]', title: "Start here", body: "Find an opportunity that fits your skills and claim it, or apply when the project picks." },
+        { sel: "main h1 > span", title: "What OpenTask is", body: "Projects post real work. When an admin approves yours, it becomes a record on Gno.land that nobody can fake." },
+        { sel: '[data-tour="record"]', title: "A record, start to finish", body: "Turn the ring to replay it. Every claim, submission, rejection and approval is kept, with the feedback." },
+        { sel: 'main a.btn[href="/discover"]', title: "Start here", body: "Find an opportunity that fits your skills and claim it, or apply when the project picks." },
         { sel: '[data-tour="index"]', title: "Open right now", body: "The live board: category, how to take it, reward and how long is left." },
         ...NAV,
       ],
@@ -34,7 +34,7 @@ function tourFor(path: string): PageTour {
         { sel: '[role="tablist"][aria-label="Category"]', title: "Pick a category", body: "Development, design or writing. The number is how many match." },
         { sel: "#q", title: "Search", body: "Titles, skills and project names all match." },
         { sel: "#status", title: "Filter by status", body: "Open work you can take now, or work already in progress and verified." },
-        { sel: "main a.card-link", title: "An opportunity", body: "Project, reward and deadline at a glance. Open it to see the criteria and take it." },
+        { sel: "main a.board-row", title: "An opportunity", body: "Project, reward and deadline at a glance. Open it to see the criteria and take it." },
         { sel: 'main a[href="/dashboard?tab=projects"]', title: "Running a project?", body: "Register it and publish your own opportunities from the dashboard." },
       ],
       next: { href: "/opportunities/5", label: "On to a task" },
@@ -42,7 +42,7 @@ function tourFor(path: string): PageTour {
   if (path.startsWith("/opportunities/"))
     return {
       steps: [
-        { sel: '[data-tour="stepper"]', title: "Where it stands", body: "Open, in progress, in review, verified. The lit step is now." },
+        { sel: '[data-tour="stepper"]', title: "Where it stands", body: "The ring fills as work moves from open to in progress, in review and verified." },
         { sel: '[data-tour="criteria"]', title: "What counts as done", body: "The acceptance criteria the admin reviews against. Read these before you start." },
         { sel: '[data-tour="facts"]', title: "The terms", body: "Reward, deadline, and whether it is first come or the admins choose." },
         { sel: '[data-tour="actions"]', title: "Take it", body: "Claim, submit evidence, or review, depending on who you are. You hold up to three at a time." },
@@ -54,7 +54,7 @@ function tourFor(path: string): PageTour {
       steps: [
         { sel: "main #skill", title: "Search by proven skill", body: "Only skills earned through approved work count here." },
         { sel: "main #proj", title: "Verified by whom", body: "Narrow to people a project you trust has already approved." },
-        { sel: "main a.card-link", title: "A contributor", body: "Proven skills with counts, how many records, and which projects verified them." },
+        { sel: "main a.person", title: "A contributor", body: "Proven skills with counts, how many records, and which projects verified them." },
       ],
       next: { href: "/dashboard", label: "On to Dashboard" },
     };
@@ -70,7 +70,7 @@ function tourFor(path: string): PageTour {
     return {
       steps: [
         { sel: '[role="tablist"][aria-label="Dashboard"]', title: "Two sides", body: "Your work as a contributor, and the projects you run." },
-        { sel: "main .card .btn, main [data-tour=wallet]", title: "Choose who you are", body: "A newcomer starts from nothing; the Realmkit admin has a submission waiting for review." },
+        { sel: "main [data-tour=accounts]", title: "Choose who you are", body: "A newcomer starts from nothing; the Realmkit admin has a submission waiting for review." },
         ...NAV.slice(0, 2),
       ],
     };
@@ -127,7 +127,7 @@ export function Tour() {
     let tries = 0;
     const t = setInterval(() => {
       const found = tour.steps.filter((s) => find(s.sel));
-      if (found.length && (find(tour.steps[0].sel) || ++tries > 30)) {
+      if (found.length && (find(tour.steps[0].sel) || ++tries > 8)) {
         clearInterval(t);
         setSteps(found);
         setI(0);

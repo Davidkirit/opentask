@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { WalletButton } from "@/components/Nav";
-import { ProfileStats, SkillBars } from "@/components/Profile";
+import { ProfileStats, SkillMarks } from "@/components/Profile";
 import { Who } from "@/components/Who";
-import { CategoryTag, Empty, PageHead, ProjectLogo, SkillChip, StatusBadge, categoryLabel } from "@/components/ui";
+import { Arrow, Empty, FolderTabs, PageHead, SkillChip, StatusBadge, categoryLabel } from "@/components/ui";
 import type { Snapshot } from "@/lib/backend";
 import { config } from "@/lib/config";
 import { fmtDate } from "@/lib/format";
-import { useOpenTask } from "@/lib/store";
+import { setMode } from "@/lib/mode";
+import { DEMO_WALLETS, useOpenTask } from "@/lib/store";
 import { ALL_CATEGORIES, MVP_CATEGORIES, type Project } from "@/lib/types";
 
 type Tab = "contributor" | "projects";
 
 export function Dashboard() {
-  const { data, account } = useOpenTask();
+  const { data, account, connect, connecting, profile, demo } = useOpenTask();
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -24,37 +24,60 @@ export function Dashboard() {
 
   if (!account)
     return (
-      <div className="wrap py-12">
-        <PageHead title="Dashboard" sub="Your contributor profile and reputation, and the projects you run." />
-        <div className="card flex max-w-md flex-col gap-4 p-6">
-          <p className="text-muted">
-            {config.source === "mock"
-              ? "Pick a demo account. “A newcomer” starts from nothing; “Realmkit admin” has a submission to review."
-              : "Connect Adena. Your address is your account: no email, no password."}
-          </p>
-          <WalletButton full />
+      <>
+        <PageHead title="Dashboard" sub={demo ? "Choose who to be. Each demo account starts at a different point in the work." : `Live on ${config.chainName}. Your wallet address is your account, and test GNOT is free.`} />
+        <div className="wrap page-body">
+          {demo ? (
+            <ul data-tour="accounts" className="board">
+              {DEMO_WALLETS.map((d) => (
+                <li key={d.address}>
+                  <button onClick={() => connect(d.address)} className="board-row grid w-full grid-cols-[minmax(0,1fr)_28px] items-center gap-x-8 gap-y-1 py-6 text-left md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_28px]">
+                    <span className="name ink text-[length:var(--text-section)] font-medium leading-none tracking-[-0.04em] text-ink">{d.label}</span>
+                    <span className="dim row-start-2 text-muted md:row-start-auto">{d.hint}</span>
+                    <span className="go"><Arrow /></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul data-tour="accounts" className="board">
+              {[
+                { label: connecting ? "Connecting…" : "Connect Adena", hint: "Sign in with your wallet. Don't have Adena? This opens its website.", go: () => connect() },
+                { label: "Get free test GNOT", hint: "Each transaction costs a little. Paste your address into the faucet.", href: config.faucet },
+                { label: "Try the demo", hint: "No wallet. Sample people and projects, only in your browser.", go: () => setMode("demo") },
+              ].map((r) => {
+                const cls = "board-row grid w-full grid-cols-[minmax(0,1fr)_28px] items-center gap-x-8 gap-y-1 py-6 text-left md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_28px]";
+                const body = (
+                  <>
+                    <span className="name ink text-[length:var(--text-section)] font-medium leading-none tracking-[-0.04em] text-ink">{r.label}</span>
+                    <span className="dim row-start-2 text-muted md:row-start-auto">{r.hint}</span>
+                    <span className="go"><Arrow /></span>
+                  </>
+                );
+                return (
+                  <li key={r.hint}>
+                    {r.href ? <a href={r.href} target="_blank" rel="noopener" className={cls}>{body}</a> : <button onClick={r.go} disabled={connecting} className={cls}>{body}</button>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
-      </div>
+      </>
     );
 
   return (
-    <div className="wrap py-12">
-      <PageHead title="Dashboard" sub={`Signed in as ${account}`} />
-      <div className="mb-8 flex gap-1.5 border-b border-line" role="tablist" aria-label="Dashboard">
-        {(["contributor", "projects"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => router.replace(t === "contributor" ? path : `${path}?tab=${t}`, { scroll: false })}
-            className={`-mb-px h-11 border-b-2 px-4 text-sm font-medium ${tab === t ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
-          >
-            {t === "contributor" ? "As a contributor" : "My projects"}
-          </button>
-        ))}
+    <>
+      <PageHead title={profile(account).handle || "Dashboard"} sub={<span className="measured break-all text-sm">{account}</span>} action={<Link href={`/u/${account}`} className="btn btn-line h-12 px-5">Your public profile <Arrow /></Link>}>
+        <FolderTabs
+          label="Dashboard" value={tab} onChange={(t) => router.replace(t === "contributor" ? path : `${path}?tab=${t}`, { scroll: false })}
+          tabs={[{ v: "contributor" as Tab, label: "Your work" }, { v: "projects" as Tab, label: "Your projects" }]}
+        />
+      </PageHead>
+      <div key={tab} className="wrap page-body is-foldered swap-in">
+        {data && (tab === "contributor" ? <ContributorTab data={data} me={account} /> : <ProjectsTab data={data} me={account} />)}
       </div>
-      {data && (tab === "contributor" ? <ContributorTab data={data} me={account} /> : <ProjectsTab data={data} me={account} />)}
-    </div>
+    </>
   );
 }
 
@@ -68,97 +91,77 @@ function ContributorTab({ data, me }: { data: Snapshot; me: string }) {
   const applied = data.tasks.flatMap((t) => t.applications.filter((a) => a.applicant === me).map((a) => ({ t, a })));
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_24rem]">
-      <div className="flex min-w-0 flex-col gap-10">
+    <div className="grid gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="flex min-w-0 flex-col gap-16">
         {!p.handle && (
-          <div className="card border-accent/50 p-5">
-            <h2 className="text-lg font-medium">Set up your profile first</h2>
-            <p className="mt-1 text-sm text-muted">A handle and your skills help projects pick you. Your verified work is added automatically.</p>
+          <div className="on-amber callout">
+            <h2>Start with a handle.</h2>
+            <p>It and your skills help projects pick you. Verified work is added for you.</p>
           </div>
         )}
-        {revisions.length > 0 && (
-          <div className="card border-st-claimed/50 p-5">
-            <h2 className="text-lg font-medium">Changes requested on {revisions.length === 1 ? "one submission" : `${revisions.length} submissions`}</h2>
-            <ul className="mt-2 flex flex-col gap-1 text-sm">
-              {revisions.map((t) => <li key={t.id}><Link href={`/opportunities/${t.id}`} className="link">{t.title}</Link></li>)}
-            </ul>
-          </div>
-        )}
+        {revisions.map((t) => (
+          <Link key={t.id} href={`/opportunities/${t.id}`} className="on-amber callout">
+            <h2>Changes requested</h2>
+            <p>{t.title}, for {data.projects[t.projectId]?.name}</p>
+            <span className="btn btn-ink h-12 px-5">See the feedback <Arrow /></span>
+          </Link>
+        ))}
 
         <section>
-          <h2 className="mb-4 text-xl font-medium">Reputation</h2>
-          <ProfileStats profile={p} />
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div className="card p-5">
-              <h3 className="mb-4 text-sm font-medium">Proven skills</h3>
-              <SkillBars skills={p.provenSkills} limit={6} />
-            </div>
-            <div className="card flex flex-col gap-3 p-5 text-sm">
-              <h3 className="text-lg font-medium">Track record</h3>
-              <Line k="Submissions" v={p.submissions} />
-              <Line k="Revisions requested" v={p.revisions} />
-              <Line k="Rejected" v={p.rejections} />
-              <Line k="Active now" v={`${p.activeTasks} / 3`} />
-              <Link href={`/u/${me}`} className="link mt-auto text-accent">Open my public profile</Link>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-4 text-xl font-medium">Active work</h2>
+          <h2 className="section-title">Active work</h2>
           {mine.length === 0 ? (
             <Empty title="Nothing in progress"><Link href="/discover" className="link">Find an opportunity</Link></Empty>
           ) : (
             <TaskList data={data} tasks={mine} />
           )}
+          <p className="mt-4 text-sm text-muted">You hold {p.activeTasks} of 3 at a time.</p>
         </section>
 
-        <section>
-          <h2 className="mb-4 text-xl font-medium">Applications</h2>
-          {applied.length === 0 ? (
-            <p className="text-sm text-muted">Opportunities marked “apply” let admins choose. Your applications show here.</p>
-          ) : (
-            <ul className="card divide-y divide-line">
+        {applied.length > 0 && (
+          <section>
+            <h2 className="section-title">Applications</h2>
+            <ul className="board">
               {applied.reverse().map(({ t, a }) => (
                 <li key={`${t.id}-${a.createdAt}`}>
-                  <Link href={`/opportunities/${t.id}`} className="flex flex-col gap-1 px-4 py-3 text-sm hover:bg-raised sm:flex-row sm:items-center sm:justify-between">
-                    <span className="min-w-0 truncate">{t.title} <span className="text-muted">· {data.projects[t.projectId]?.name}</span></span>
-                    <span className={`shrink-0 text-xs ${a.status === "assigned" ? "text-st-accepted" : a.status === "declined" ? "text-muted" : "text-st-submitted"}`}>
-                      {a.status === "assigned" ? "Assigned to you" : a.status === "declined" ? "Not selected" : `Pending since ${fmtDate(a.createdAt)}`}
-                    </span>
+                  <Link href={`/opportunities/${t.id}`} className="board-row flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+                    <span className="name ink min-w-0 text-[length:var(--text-title)] font-medium leading-tight tracking-[-0.02em]">{t.title}</span>
+                    <span className="dim shrink-0 text-sm text-muted">{a.status === "assigned" ? "Assigned to you" : a.status === "declined" ? "Not selected" : `Pending since ${fmtDate(a.createdAt)}`}</span>
                   </Link>
                 </li>
               ))}
             </ul>
-          )}
+          </section>
+        )}
+
+        <section>
+          <h2 className="section-title">Your record</h2>
+          <ProfileStats profile={p} />
+          <p className="mb-8 mt-6 text-muted">{p.submissions} submission{p.submissions === 1 ? "" : "s"}, {p.revisions} sent back for changes, {p.rejections} rejected.</p>
+          <SkillMarks skills={p.provenSkills} limit={6} />
         </section>
       </div>
-      <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="lg:sticky lg:top-28 lg:self-start">
         <ProfileForm key={me} me={me} />
       </div>
     </div>
   );
 }
 
-function Line({ k, v }: { k: string; v: React.ReactNode }) {
-  return <div className="flex justify-between"><span className="text-muted">{k}</span><span className="font-mono">{v}</span></div>;
-}
-
 function ProfileForm({ me }: { me: string }) {
-  const { act, tx, profile } = useOpenTask();
+  const { act, tx, profile, demo } = useOpenTask();
   const p = profile(me);
   const [f, setF] = useState({ handle: p.handle, headline: p.headline, skills: p.skills.join(", "), interests: p.interests.join(", ") });
   return (
     <form
-      className="card flex flex-col gap-4 p-5"
+      className="card panel flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
         act("Save profile", "SetProfile", [f.handle.trim(), f.headline.trim(), f.skills, f.interests]);
       }}
     >
       <div>
-        <h2 className="text-lg font-medium">{p.handle ? "Your profile" : "Create your profile"}</h2>
-        <p className="mt-1 text-xs text-muted">Public{config.source === "chain" ? " and on-chain" : ""}. Don&rsquo;t add an email, phone or real address.</p>
+        <h2 className="text-[length:var(--text-title)]">{p.handle ? "Your profile" : "Create your profile"}</h2>
+        <p className="mt-1 text-xs text-muted">Public{demo ? "" : " and on-chain"}. Don&rsquo;t add an email, phone or real address.</p>
       </div>
       <div>
         <label className="label" htmlFor="handle">Handle</label>
@@ -185,13 +188,13 @@ function ProfileForm({ me }: { me: string }) {
 
 function TaskList({ data, tasks }: { data: Snapshot; tasks: Snapshot["tasks"] }) {
   return (
-    <ul className="card divide-y divide-line">
+    <ul className="board">
       {tasks.map((t) => (
         <li key={t.id}>
-          <Link href={`/opportunities/${t.id}`} className="flex flex-col gap-2 px-4 py-3 text-sm hover:bg-raised sm:flex-row sm:items-center sm:justify-between">
-            <span className="min-w-0">
-              <span className="block truncate">{t.title}</span>
-              <span className="text-xs text-muted">{data.projects[t.projectId]?.name} · {categoryLabel(t.category)}</span>
+          <Link href={`/opportunities/${t.id}`} className="board-row flex flex-col gap-2 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <span className="name min-w-0">
+              <span className="ink block text-[length:var(--text-title)] font-medium leading-tight tracking-[-0.02em]">{t.title}</span>
+              <span className="dim mt-1 block text-sm text-muted">{data.projects[t.projectId]?.name}, {categoryLabel(t.category).toLowerCase()}</span>
             </span>
             <StatusBadge status={t.status} overdue={t.overdue} />
           </Link>
@@ -209,33 +212,33 @@ function ProjectsTab({ data, me }: { data: Snapshot; me: string }) {
   const applicants = tasks.filter((t) => t.status === "open" && t.mode === "apply" && t.applicants > 0);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_24rem]">
-      <div className="flex min-w-0 flex-col gap-10">
-        <Queue title="Review queue" count={queue.length} empty="Submissions to your projects show up here." items={queue.map((t) => ({
-          id: t.id, title: t.title, sub: <>{data.projects[t.projectId]?.name} · by <Who address={t.contributor} className="text-xs" /> · {fmtDate(t.submittedAt)}</>, cta: "Review",
+    <div className="grid gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="flex min-w-0 flex-col gap-16">
+        <Queue title="Waiting for review" count={queue.length} empty="Submissions to your projects show up here." items={queue.map((t) => ({
+          id: t.id, title: t.title, sub: <>{data.projects[t.projectId]?.name}, from <Who address={t.contributor} />, {fmtDate(t.submittedAt)}</>, cta: "Review",
         }))} />
-        <Queue title="Applicants waiting" count={applicants.length} empty="Opportunities that take applications show their applicants here." items={applicants.map((t) => ({
-          id: t.id, title: t.title, sub: <>{data.projects[t.projectId]?.name} · {t.applicants} applicant{t.applicants === 1 ? "" : "s"}</>, cta: "Choose",
+        <Queue title="Waiting for a pick" count={applicants.length} empty="Opportunities that take applications show their applicants here." items={applicants.map((t) => ({
+          id: t.id, title: t.title, sub: <>{data.projects[t.projectId]?.name}, {t.applicants} applicant{t.applicants === 1 ? "" : "s"}</>, cta: "Choose",
         }))} />
 
         <section>
-          <h2 className="mb-4 text-xl font-medium">Projects you admin</h2>
+          <h2 className="section-title">Projects you run</h2>
           {mine.length === 0 ? (
-            <Empty title="You don't run a project yet">Register one on the right. It takes one transaction.</Empty>
+            <Empty title="You don't run a project yet">Register one here. It takes one transaction.</Empty>
           ) : (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-14">
               {mine.map((p) => (
                 <div key={p.id} className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-3">
-                    <Link href={`/projects/${p.id}`} className="flex items-center gap-3 font-medium hover:text-accent">
-                      <ProjectLogo name={p.name} url={p.logoURL} size="size-8" /> {p.name}
+                    <Link href={`/projects/${p.id}`} className="text-[length:var(--text-section)] font-medium leading-none tracking-[-0.04em] hover:text-accent">
+                      {p.name}
                     </Link>
                     <span className="font-mono text-xs text-muted">{p.owner === me ? "owner" : "admin"}</span>
                   </div>
                   {tasks.some((t) => t.projectId === p.id) ? (
                     <TaskList data={data} tasks={tasks.filter((t) => t.projectId === p.id)} />
                   ) : (
-                    <p className="card px-4 py-6 text-sm text-muted">No opportunities yet. Publish the first one.</p>
+                    <p className="border-y border-rule-2 py-6 text-muted">No opportunities yet. Publish the first one.</p>
                   )}
                   <ManageProject key={`${p.id}:${me}`} project={p} me={me} />
                 </div>
@@ -244,7 +247,7 @@ function ProjectsTab({ data, me }: { data: Snapshot; me: string }) {
           )}
         </section>
       </div>
-      <div className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
+      <div className="flex flex-col gap-6 lg:sticky lg:top-28 lg:self-start">
         {mine.length > 0 && <PublishForm projects={mine} />}
         <CreateProject />
       </div>
@@ -255,22 +258,18 @@ function ProjectsTab({ data, me }: { data: Snapshot; me: string }) {
 function Queue({ title, count, empty, items }: { title: string; count: number; empty: string; items: { id: number; title: string; sub: React.ReactNode; cta: string }[] }) {
   return (
     <section>
-      <h2 className="mb-4 flex items-center gap-3 text-xl font-medium">
-        {title} <span className="rounded-sm bg-st-submitted/15 px-2 font-mono text-sm text-st-submitted">{count}</span>
-      </h2>
+      <h2 className="section-title">{title}{count > 0 && <sup className="measured ml-2 text-lg text-cool">{count}</sup>}</h2>
       {items.length === 0 ? (
-        <p className="text-sm text-muted">{empty}</p>
+        <p className="border-y border-rule-2 py-6 text-muted">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="board">
           {items.map((i) => (
-            <li key={i.id}>
-              <Link href={`/opportunities/${i.id}`} className="card-link flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{i.title}</p>
-                  <p className="mt-1 text-xs text-muted">{i.sub}</p>
-                </div>
-                <span className="btn btn-primary h-9 shrink-0">{i.cta}</span>
-              </Link>
+            <li key={i.id} className="flex flex-col gap-4 border-b border-rule-2 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+              <div className="min-w-0">
+                <p className="text-[length:var(--text-title)] font-medium leading-tight tracking-[-0.02em]">{i.title}</p>
+                <p className="mt-1 text-sm text-muted">{i.sub}</p>
+              </div>
+              <Link href={`/opportunities/${i.id}`} className="btn btn-primary h-12 shrink-0 px-5" aria-label={`${i.cta}: ${i.title}`}>{i.cta} <Arrow /></Link>
             </li>
           ))}
         </ul>
@@ -338,13 +337,13 @@ function CreateProject() {
   const [f, setF] = useState(blank);
   return (
     <form
-      className="card flex flex-col gap-4 p-5"
+      className="card panel flex flex-col gap-5"
       onSubmit={async (e) => {
         e.preventDefault();
         if (await act("Register project", "CreateProject", [f.name.trim(), f.description.trim(), f.logo.trim(), f.links])) setF(blank);
       }}
     >
-      <h2 className="text-lg font-medium">Register a project</h2>
+      <h2 className="text-[length:var(--text-title)]">Register a project</h2>
       <div>
         <label className="label" htmlFor="pname">Name</label>
         <input id="pname" className="field" required maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -381,7 +380,7 @@ function PublishForm({ projects }: { projects: Project[] }) {
 
   return (
     <form
-      className="card flex flex-col gap-4 border-accent/40 p-5"
+      className="card panel flex flex-col gap-5"
       onSubmit={async (e) => {
         e.preventDefault();
         const ok = await act("Publish opportunity", "PublishTask", [
@@ -390,7 +389,7 @@ function PublishForm({ projects }: { projects: Project[] }) {
         if (ok) setF({ ...blank, project: f.project });
       }}
     >
-      <h2 className="text-lg font-medium">Publish an opportunity</h2>
+      <h2 className="text-[length:var(--text-title)]">Publish an opportunity</h2>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="tproj">Project</label>
@@ -438,16 +437,15 @@ function PublishForm({ projects }: { projects: Project[] }) {
       </div>
       <fieldset>
         <legend className="label">How contributors take it</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {[["claim", "First to claim"], ["apply", "Applications"]].map(([v, l]) => (
-            <label key={v} className={`flex h-11 cursor-pointer items-center justify-center rounded-md border text-sm ${f.mode === v ? "border-accent text-ink" : "border-line text-muted"}`}>
+        <div className="switch w-full rounded-md border border-rule-2 bg-paper-3 p-1" data-at={f.mode === "apply" ? 1 : 0}>
+          {[["claim", "First to claim"], ["apply", "You pick"]].map(([v, l]) => (
+            <label key={v} className={`relative flex h-10 cursor-pointer items-center justify-center rounded-sm text-sm font-medium transition-colors has-[:focus-visible]:outline-2 ${f.mode === v ? "text-accent-ink" : "text-muted hover:text-ink"}`}>
               <input type="radio" name="mode" value={v} className="sr-only" checked={f.mode === v} onChange={() => setF({ ...f, mode: v })} />
               {l}
             </label>
           ))}
         </div>
       </fieldset>
-      <p className="flex items-center gap-2 text-xs text-muted"><CategoryTag category={f.category} /> opportunity in {projects.find((p) => String(p.id) === f.project)?.name}</p>
       <button className="btn btn-primary" disabled={tx.phase === "pending" || !f.title.trim()}>Publish opportunity</button>
     </form>
   );
