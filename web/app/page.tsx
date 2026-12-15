@@ -37,13 +37,14 @@ function showcase(data: Snapshot): Task | undefined {
 }
 
 export default function Home() {
-  const { data, demo } = useOpenTask();
-  // A new network has no finished work to show yet, so the walkthrough borrows the demo story and says so.
-  const example = !!data && !showcase(data);
+  const { data, demo, ready } = useOpenTask();
+  // Until the network answers, and while it has no finished work to show, the walkthrough borrows
+  // the demo story and says so.
+  const example = !demo && ready && !(data && showcase(data));
   const tale = example ? exampleStory() : data;
   const task = tale ? showcase(tale) : undefined;
   // These two panels are about named people in the demo story, whichever network is on.
-  const story = demo ? data : data && exampleStory();
+  const story = demo ? data : ready ? exampleStory() : null;
 
   return (
     <>

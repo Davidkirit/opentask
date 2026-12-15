@@ -38,30 +38,51 @@ function unb64(s: string): string {
   return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 }
 
-async function abciQuery(path: string, data: string): Promise<string> {
-  const res = await fetch(config.rpc, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path, data: b64(data) } }),
-  });
-  if (!res.ok) throw new Error(`RPC ${res.status}`);
-  const body = await res.json();
-  if (body.error) throw new Error(body.error.message ?? "RPC error");
-  const base = body.result?.response?.ResponseBase;
-  if (base?.Error) throw new Error(base.Log || "query failed");
-  return unb64(base?.Data ?? "");
+const PATIENCE = [5000, 10000, 15000]; // a public node sometimes stalls: give up and ask again
+
+async function post(body: string): Promise<unknown> {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(config.rpc, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(PATIENCE[i]),
+      });
+      if (!res.ok) throw new Error(`RPC ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      if (i === PATIENCE.length - 1) throw e;
+    }
+  }
 }
 
-// Calls a realm getter that returns a JSON string and parses that string.
+type Reply = { id: number; error?: { message?: string }; result?: { response?: { ResponseBase?: { Error?: unknown; Log?: string; Data?: string } } } };
+
+// Calls realm getters that return a JSON string and parses each one. Several go out as one request.
+async function qevalAll(exprs: string[]): Promise<unknown[]> {
+  if (!exprs.length) return [];
+  const calls = exprs.map((expr, id) => ({ jsonrpc: "2.0", id, method: "abci_query", params: { path: "vm/qeval_json", data: b64(`${config.realm}.${expr}`) } }));
+  const body = (await post(JSON.stringify(calls))) as Reply[] | Reply;
+  if (!Array.isArray(body)) throw new Error(body.error?.message ?? "RPC error");
+  return exprs.map((_, id) => {
+    const reply = body.find((r) => Number(r.id) === id);
+    if (!reply || reply.error) throw new Error(reply?.error?.message ?? "RPC error");
+    const base = reply.result?.response?.ResponseBase;
+    if (base?.Error) throw new Error(base.Log || "query failed");
+    const raw = unb64(base?.Data ?? "");
+    // Nodes reply {"results":[TypedValue…]}; the docs show a bare [TypedValue…]. Accept both.
+    type Typed = { V?: { value?: string } };
+    const parsed = JSON.parse(raw) as Typed[] | { results?: Typed[] };
+    const typed = Array.isArray(parsed) ? parsed : (parsed.results ?? []);
+    const value = typed[0]?.V?.value;
+    if (value === undefined) throw new Error(`unexpected qeval_json reply: ${raw.slice(0, 120)}`);
+    return JSON.parse(value);
+  });
+}
+
 export async function qeval<T>(expr: string): Promise<T> {
-  const raw = await abciQuery("vm/qeval_json", `${config.realm}.${expr}`);
-  // Nodes reply {"results":[TypedValue…]}; the docs show a bare [TypedValue…]. Accept both.
-  type Typed = { V?: { value?: string } };
-  const parsed = JSON.parse(raw) as Typed[] | { results?: Typed[] };
-  const typed = Array.isArray(parsed) ? parsed : (parsed.results ?? []);
-  const value = typed[0]?.V?.value;
-  if (value === undefined) throw new Error(`unexpected qeval_json reply: ${raw.slice(0, 120)}`);
-  return JSON.parse(value) as T;
+  return (await qevalAll([expr]))[0] as T;
 }
 
 type AdenaReply<T = unknown> = { code: number; status: string; type: string; message: string; data: T };
@@ -87,15 +108,12 @@ const LIGHT: Pick<Task, "description" | "requirements" | "instructions" | "appli
 const chainBackend: Backend = {
   kind: "chain",
   async load() {
-    const [projects, tasks, contributions, contributors] = await Promise.all([
-      qeval<Project[]>("GetProjects()"),
-      qeval<Task[]>(`GetTasks("", -1)`),
-      qeval<Contribution[]>(`GetContributions("")`),
-      qeval<Profile[]>("GetContributors()"),
-    ]);
+    const [projects, tasks, contributions, contributors] = (await qevalAll([
+      "GetProjects()", `GetTasks("", -1)`, `GetContributions("")`, "GetContributors()",
+    ])) as [Project[], Task[], Contribution[], Profile[]];
     // Applications are detail-only on the chain; the dashboard lists them per contributor,
     // so fetch the detail of apply-mode opportunities (a handful) up front.
-    const details = await Promise.all(tasks.filter((t) => t.mode === "apply").map((t) => qeval<Task>(`GetTask(${t.id})`)));
+    const details = (await qevalAll(tasks.filter((t) => t.mode === "apply").map((t) => `GetTask(${t.id})`))) as Task[];
     const full = new Map(details.map((d) => [d.id, d]));
     return {
       projects,

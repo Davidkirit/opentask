@@ -25,6 +25,7 @@ export const DEMO_WALLETS = [
 ];
 
 interface Store {
+  ready: boolean; // false while hydrating, when a component must render what the server did
   demo: boolean; // sample data in the browser, rather than the live network
   data: Snapshot | null;
   error: string | null;
@@ -146,7 +147,7 @@ export function OpenTaskProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Store>(
     () => ({
-      demo, data, error, account, connecting, tx, connect, disconnect, act, reload,
+      ready: true, demo, data, error, account, connecting, tx, connect, disconnect, act, reload,
       clearTx: () => setTx({ phase: "idle" }),
       profile: (addr) => data?.profiles[addr] ?? emptyProfile(addr),
       name: (addr) => data?.profiles[addr]?.handle || shortAddr(addr),
@@ -166,5 +167,5 @@ export function useOpenTask(): Store {
   // While a component hydrates it must render what the server rendered: no data, no account.
   // A Suspense boundary can hydrate after the data has loaded, so this is read per component.
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  return hydrated ? s : { ...s, demo: serverMode() === "demo", data: null, error: null, account: null };
+  return hydrated ? s : { ...s, ready: false, demo: serverMode() === "demo", data: null, error: null, account: null };
 }
